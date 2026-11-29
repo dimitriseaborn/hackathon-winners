@@ -6,10 +6,13 @@ import com.example.brillo.brioAPI.dto.EchelleCote;
 import com.example.brillo.brioAPI.dto.ListeSession;
 import com.example.brillo.domaine.Cours;
 import com.example.brillo.domaine.Evaluation;
+import javafx.animation.AnimationTimer;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.FXML;
+import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Alert;
@@ -20,9 +23,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextFormatter;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -51,6 +54,7 @@ import com.example.brillo.domaine.PreferencesUtilisateur;
 import java.time.LocalDate;
 
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
 
 import java.time.format.DateTimeFormatter;
 
@@ -83,11 +87,15 @@ public class HelloController {
     @FXML
     private VBox dashboardContent;
     @FXML
+    private ScrollPane mainScrollPane;
+    @FXML
     private TextArea plannerResultArea;
     @FXML
     private Button statisticsButton;
     @FXML
     private Button configureDayButton;
+    @FXML
+    private VBox dayConfigurationSection;
     @FXML
     private VBox dayConfigurationContainer;
     @FXML
@@ -141,10 +149,13 @@ public class HelloController {
     }
 
     private void installNavigationTabs() {
-        Node header = dashboardContent.getChildren().get(0);
+        Node greetingHeader = dashboardContent.getChildren().get(0);
         List<Node> dashboardSections = new ArrayList<>(
                 dashboardContent.getChildren().subList(1, dashboardContent.getChildren().size()));
         dashboardContent.getChildren().clear();
+        dashboardContent.setMinHeight(Region.USE_PREF_SIZE);
+        mainScrollPane.setFitToHeight(false);
+        mainScrollPane.setPannable(true);
 
         VBox dashboardTabContent = new VBox(24.0);
         dashboardTabContent.getChildren().setAll(dashboardSections);
@@ -156,10 +167,9 @@ public class HelloController {
 
         TabPane tabs = new TabPane(dashboardTab, calendarTab);
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabs.setPrefHeight(680.0);
-        tabs.setMinHeight(560.0);
-        VBox.setVgrow(tabs, Priority.ALWAYS);
-        dashboardContent.getChildren().setAll(header, tabs);
+        tabs.getStyleClass().add("dashboard-tabs");
+        tabs.getStylesheets().add(HelloController.class.getResource("espace_etudiant.css").toExternalForm());
+        dashboardContent.getChildren().setAll(greetingHeader, tabs);
     }
 
     private void populateCourseGoals() {
@@ -184,8 +194,13 @@ public class HelloController {
     }
 
     private HBox createCourseGoalRow(Cours course, EchelleCote echelle) {
-        Label courseLabel = new Label(nomCoursSimplifie(course));
+        String nomCours = course.getNom();
+        if (nomCours == null || nomCours.isBlank()) {
+            nomCours = course.getCodeCours();
+        }
+        Label courseLabel = new Label(nomCours == null || nomCours.isBlank() ? "Cours sans nom" : nomCours.trim());
         courseLabel.setMinWidth(Region.USE_PREF_SIZE);
+        courseLabel.setAlignment(Pos.CENTER);
         if (course.getNom() != null && !course.getNom().isBlank()) {
             courseLabel.setTooltip(new Tooltip(course.getNom()));
         }
@@ -193,8 +208,10 @@ public class HelloController {
 
         TextField percentageGoal = new TextField("85");
         percentageGoal.setPrefWidth(70.0);
+        percentageGoal.setAlignment(Pos.CENTER);
         TextField letterGoal = new TextField();
         letterGoal.setPrefWidth(58.0);
+        letterGoal.setAlignment(Pos.CENTER);
         String initialCote = EchelleCoteConverter.cotePourcentage(echelle, course.getCodeCours(), 85);
         if (initialCote != null) {
             letterGoal.setText(initialCote);
@@ -211,16 +228,6 @@ public class HelloController {
         row.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 11px;");
         HBox.setHgrow(courseLabel, Priority.ALWAYS);
         return row;
-    }
-
-    private static String nomCoursSimplifie(Cours course) {
-        if (course.getCodeCours() != null && !course.getCodeCours().isBlank()) {
-            return course.getCodeCours().trim();
-        }
-        if (course.getNom() != null && !course.getNom().isBlank()) {
-            return course.getNom().trim();
-        }
-        return "Cours sans nom";
     }
 
     public void ajusterLargeurMinimale() {
@@ -245,20 +252,22 @@ public class HelloController {
 
     @FXML
     private void onConfigureDay() {
-
         configureDayButton.setVisible(false);
         configureDayButton.setManaged(false);
 
         dayPlannerContainer.setVisible(false);
         dayPlannerContainer.setManaged(false);
 
+        dayConfigurationSection.setVisible(true);
+        dayConfigurationSection.setManaged(true);
         dayConfigurationContainer.setVisible(true);
         dayConfigurationContainer.setManaged(true);
+        scrollToBottomAfterLayout(availableTimeField);
     }
 
     @FXML
     private void onCreatePlan() {
-
+        Node scrollTarget = plannerResultContainer;
         try {
             int minutes = parseAvailableMinutes(availableTimeField.getText());
 
@@ -284,6 +293,7 @@ public class HelloController {
             plannerResultContainer.setManaged(false);
 
             displayDayPlanner();
+            scrollTarget = dayPlannerContainer;
 
         } catch (IllegalArgumentException e) {
 
@@ -293,6 +303,71 @@ public class HelloController {
             plannerResultContainer.setVisible(true);
             plannerResultContainer.setManaged(true);
         }
+        scrollToNodeAfterLayout(scrollTarget, null);
+    }
+
+    private void scrollToBottomAfterLayout(Node focusTarget) {
+        scrollToNodeAfterLayout(mainScrollPane.getContent(), focusTarget);
+    }
+
+    private void scrollToNodeAfterLayout(Node scrollTarget, Node focusTarget) {
+        if (focusTarget != null) {
+            focusTarget.requestFocus();
+        }
+
+        AnimationTimer scrollTimer = new AnimationTimer() {
+            private double previousContentHeight = -1;
+            private double previousViewportHeight = -1;
+            private int stableFrames;
+            private int elapsedFrames;
+
+            @Override
+            public void handle(long now) {
+                if (mainScrollPane.getScene() == null || mainScrollPane.getContent() == null) {
+                    stop();
+                    return;
+                }
+
+                Parent sceneRoot = mainScrollPane.getScene().getRoot();
+                Node content = mainScrollPane.getContent();
+                sceneRoot.applyCss();
+                sceneRoot.layout();
+                content.applyCss();
+                if (content instanceof Parent contentParent) {
+                    contentParent.layout();
+                }
+                mainScrollPane.layout();
+
+                double contentHeight = content.getLayoutBounds().getHeight();
+                double viewportHeight = mainScrollPane.getViewportBounds().getHeight();
+                Bounds targetBounds = content.sceneToLocal(
+                        scrollTarget.localToScene(scrollTarget.getBoundsInLocal()));
+                double maxOffset = Math.max(0, contentHeight - viewportHeight);
+                double scrollOffset = Math.min(maxOffset,
+                        Math.max(0, targetBounds.getMaxY() + 24 - viewportHeight));
+                double scrollRange = mainScrollPane.getVmax() - mainScrollPane.getVmin();
+                double scrollValue = maxOffset == 0
+                        ? mainScrollPane.getVmin()
+                        : mainScrollPane.getVmin() + scrollRange * scrollOffset / maxOffset;
+                mainScrollPane.setVvalue(scrollValue);
+
+                if (Math.abs(contentHeight - previousContentHeight) < 0.5
+                        && Math.abs(viewportHeight - previousViewportHeight) < 0.5) {
+                    stableFrames++;
+                } else {
+                    stableFrames = 0;
+                }
+                previousContentHeight = contentHeight;
+                previousViewportHeight = viewportHeight;
+                elapsedFrames++;
+
+                if (stableFrames >= 3 || elapsedFrames >= 120) {
+                    mainScrollPane.setVvalue(scrollValue);
+                    stop();
+                }
+            }
+        };
+        scrollTimer.start();
     }
 
     @FXML
@@ -421,12 +496,8 @@ public class HelloController {
     }
 
     private void updateAssignmentCount() {
-        long configuredCount = assignmentCards.stream()
-                .filter(card -> card.info.estConfiguree())
-                .count();
         int total = assignmentCards.size();
-        assignmentCountLabel.setText(total + (total > 1 ? " évaluations" : " évaluation")
-                + " · " + configuredCount + (configuredCount > 1 ? " configurées" : " configurée"));
+        assignmentCountLabel.setText(total + (total != 1 ? " évaluations" : " évaluation"));
     }
 
 
@@ -610,6 +681,8 @@ public class HelloController {
         }
 
         // Masquer le formulaire
+        dayConfigurationSection.setVisible(false);
+        dayConfigurationSection.setManaged(false);
         dayConfigurationContainer.setVisible(false);
         dayConfigurationContainer.setManaged(false);
 
@@ -643,45 +716,53 @@ public class HelloController {
         private final Evaluation info;
         private final VBox root = new VBox(9);
         private final VBox editor = new VBox(10);
-        private final Label statusLabel = new Label("À configurer");
-        private final Slider estimatedTimeSlider = new Slider(15, 480, 60);
-        private final Slider progressSlider = new Slider(0, 100, 0);
+        private final Label titleLabel;
+        private final TextField estimatedTimeField = new TextField("1");
+        private final TextField progressPercentField = new TextField("0");
+        private final Label validationMessage = new Label();
 
         private AssignmentCard(Evaluation info, String nomCourse) {
             this.info = info;
             root.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 10px;");
 
-            Label titleLabel = new Label(info.getNom());
-            titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #29364d;");
+            titleLabel = new Label(info.getNom());
+            updateTitleStyle();
             Label courseLabel = new Label(nomCourse + "  ·  " + info.calculerJoursRestantsFormatee(now()));
             courseLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #8994a8;");
             VBox titleBox = new VBox(4, titleLabel, courseLabel);
             HBox.setHgrow(titleBox, Priority.ALWAYS);
             Label weightLabel = new Label(info.getPonderation() + " % de la note");
             weightLabel.setStyle("-fx-background-color: #eef0ff; -fx-background-radius: 10px; -fx-padding: 6px 9px; -fx-text-fill: #5363d8; -fx-font-size: 11px; -fx-font-weight: bold;");
-            statusLabel.setStyle("-fx-background-color: #fff0e8; -fx-background-radius: 10px; -fx-padding: 6px 9px; -fx-text-fill: #d97742; -fx-font-size: 11px;");
-
             Button toggleButton = new Button();
-            toggleButton.setGraphic(new HBox(12, titleBox, weightLabel, statusLabel));
+            toggleButton.setGraphic(new HBox(12, titleBox, weightLabel));
             toggleButton.setAlignment(Pos.CENTER_LEFT);
             toggleButton.setMaxWidth(Double.MAX_VALUE);
             toggleButton.setStyle("-fx-background-color: transparent; -fx-padding: 3px; -fx-cursor: hand;");
             toggleButton.setOnAction(event -> setEditorVisible(!editor.isVisible()));
 
-            configureSlider(estimatedTimeSlider, 60, 3, 15);
-            configureSlider(progressSlider, 20, 1, 10);
-            Label estimateValue = new Label(formatDuration((int) estimatedTimeSlider.getValue()));
-            Label progressValue = new Label("0 %");
-            estimatedTimeSlider.valueProperty().addListener((observable, oldValue, newValue) ->
-                    estimateValue.setText(formatDuration((int) Math.round(newValue.doubleValue()))));
-            progressSlider.valueProperty().addListener((observable, oldValue, newValue) ->
-                    progressValue.setText(Math.round(newValue.doubleValue()) + " %"));
+            String inputStyle = "-fx-background-radius: 8px; -fx-border-radius: 8px; "
+                    + "-fx-border-color: #e5e9f1; -fx-background-color: white;";
+            estimatedTimeField.setPromptText("0,25 à 8");
+            estimatedTimeField.setPrefWidth(100.0);
+            estimatedTimeField.setStyle(inputStyle);
+            estimatedTimeField.setTextFormatter(new TextFormatter<>(change ->
+                    change.getControlNewText().matches("\\d{0,2}([.,]\\d{0,2})?") ? change : null));
+            progressPercentField.setPromptText("0 à 100");
+            progressPercentField.setPrefWidth(100.0);
+            progressPercentField.setStyle(inputStyle);
+            progressPercentField.setTextFormatter(new TextFormatter<>(change ->
+                    change.getControlNewText().matches("\\d{0,3}") ? change : null));
+
+            VBox estimateInput = new VBox(6, new Label("Temps estimé (heures)"), estimatedTimeField);
+            VBox progressInput = new VBox(6, new Label("Avancement (%)"), progressPercentField);
+            HBox configurationInputs = new HBox(12, estimateInput, progressInput);
+            configurationInputs.setAlignment(Pos.CENTER_LEFT);
+            validationMessage.setStyle("-fx-text-fill: #c0395a; -fx-font-size: 12px;");
+            validationMessage.setVisible(false);
+            validationMessage.setManaged(false);
 
             editor.setStyle("-fx-background-color: white; -fx-background-radius: 8px; -fx-padding: 12px;");
-            editor.getChildren().addAll(
-                    createSliderRow("Temps estimé", estimateValue), estimatedTimeSlider,
-                    createSliderRow("Avancement du travail", progressValue), progressSlider
-            );
+            editor.getChildren().addAll(configurationInputs, validationMessage);
             Button saveButton = new Button("Enregistrer la remise");
             saveButton.setStyle("-fx-background-color: #5363d8; -fx-background-radius: 7px; -fx-padding: 8px 12px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
             saveButton.setOnAction(event -> saveConfiguration());
@@ -690,41 +771,44 @@ public class HelloController {
             root.getChildren().addAll(toggleButton, editor);
         }
 
-        private HBox createSliderRow(String title, Label value) {
-            Label titleLabel = new Label(title);
-            titleLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #526078;");
-            value.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #5363d8;");
-            HBox row = new HBox(titleLabel, value);
-            row.setAlignment(Pos.CENTER_LEFT);
-            row.setSpacing(8);
-            HBox.setHgrow(titleLabel, Priority.ALWAYS);
-            return row;
-        }
-
         private void saveConfiguration() {
+            int minutes;
+            try {
+                minutes = parseEstimatedMinutes(estimatedTimeField.getText());
+            } catch (IllegalArgumentException exception) {
+                showValidationMessage(exception.getMessage());
+                return;
+            }
 
-            int minutes = (int) Math.round(estimatedTimeSlider.getValue());
-            int progressPercent = (int) Math.round(progressSlider.getValue());
+            String progressText = progressPercentField.getText().strip();
+            if (progressText.isEmpty()) {
+                showValidationMessage("Saisissez un avancement entre 0 et 100 %.");
+                return;
+            }
+            int progressPercent = Integer.parseInt(progressText);
+            if (progressPercent > 100) {
+                showValidationMessage("L'avancement doit être compris entre 0 et 100 %.");
+                return;
+            }
 
             // Configuration dans le domaine
             info.configurer(minutes, progressPercent);
 
-            statusLabel.setText(
-                    "Configurée · "
-                            + formatDuration(minutes)
-                            + " · "
-                            + progressPercent
-                            + " % fait");
-
-            statusLabel.setStyle(
-                    "-fx-background-color: #e6f7ed;" +
-                            "-fx-background-radius: 10px;" +
-                            "-fx-padding: 6px 9px;" +
-                            "-fx-text-fill: #27834b;" +
-                            "-fx-font-size: 11px;");
-
+            showValidationMessage(null);
+            updateTitleStyle();
             setEditorVisible(false);
             updateAssignmentCount();
+        }
+
+        private void showValidationMessage(String message) {
+            validationMessage.setText(message == null ? "" : message);
+            validationMessage.setVisible(message != null);
+            validationMessage.setManaged(message != null);
+        }
+
+        private void updateTitleStyle() {
+            String couleur = info.estConfiguree() ? "#d94680" : "#8994a8";
+            titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + couleur + ";");
         }
 
         private void setEditorVisible(boolean visible) {
@@ -732,17 +816,24 @@ public class HelloController {
             editor.setManaged(visible);
         }
 
-        private void configureSlider(Slider slider, double majorTick, int minorTickCount, double blockIncrement) {
-            slider.setPrefWidth(240);
-            slider.setMaxWidth(240);
-            slider.setMajorTickUnit(majorTick);
-            slider.setMinorTickCount(minorTickCount);
-            slider.setBlockIncrement(blockIncrement);
-            slider.setSnapToTicks(true);
-            slider.setShowTickMarks(true);
-            slider.setShowTickLabels(false);
+    }
+
+    static int parseEstimatedMinutes(String text) {
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException("Saisissez un temps estimé entre 0,25 et 8 heures.");
         }
 
+        double hours;
+        try {
+            hours = Double.parseDouble(text.strip().replace(',', '.'));
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Saisissez un temps estimé valide en heures.", exception);
+        }
+
+        if (!Double.isFinite(hours) || hours < 0.25 || hours > 8) {
+            throw new IllegalArgumentException("Le temps estimé doit être compris entre 0,25 et 8 heures.");
+        }
+        return (int) Math.round(hours * 60);
     }
 
     public API getApi() {

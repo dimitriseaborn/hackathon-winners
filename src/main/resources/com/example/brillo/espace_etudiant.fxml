@@ -4,7 +4,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefHeight="732.0" prefWidth="851.0" style="-fx-background-color: #f4f7fb; -fx-background: #f4f7fb;" vbarPolicy="AS_NEEDED" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.brillo.HelloController">
+<ScrollPane fx:id="mainScrollPane" fitToWidth="true" hbarPolicy="NEVER" prefHeight="732.0" prefWidth="851.0" style="-fx-background-color: #f4f7fb; -fx-background: #f4f7fb;" vbarPolicy="AS_NEEDED" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.brillo.HelloController">
     <content>
         <VBox fx:id="dashboardContent" prefWidth="1100.0" spacing="24.0" style="-fx-background-color: #f4f7fb; -fx-font-family: 'Arial';">
             <padding>
@@ -15,64 +15,60 @@
         <VBox spacing="5.0" HBox.hgrow="ALWAYS">
             <Label fx:id="greetingLabel" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Bonjour 👋" />
         </VBox>
-        <Label style="-fx-background-color: white; -fx-background-radius: 18px; -fx-padding: 10px 16px; -fx-text-fill: #53627a; -fx-font-size: 13px;" text="Mon espace étudiant" />
         <Button fx:id="statisticsButton" onAction="#onOpenStatistics" style="-fx-background-color: #5363d8; -fx-background-radius: 10px; -fx-padding: 10px 15px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Mes statistiques" />
     </HBox>
 
-            <TitledPane text="Remises et objectifs" expanded="true"
+            <VBox spacing="18.0">
+            <TitledPane expanded="true" collapsible="true"
                         styleClass="dashboard-section" stylesheets="@espace_etudiant.css">
-                <content>
-                    <HBox spacing="20.0">
-                        <VBox spacing="14.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;" HBox.hgrow="ALWAYS">
-                            <HBox alignment="CENTER_LEFT" spacing="10.0">
-                                <VBox spacing="4.0" HBox.hgrow="ALWAYS">
-                                    <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Remises à venir" />
-                                </VBox>
-                                <Label fx:id="assignmentCountLabel" style="-fx-background-color: #eef0ff; -fx-background-radius: 12px; -fx-padding: 6px 10px; -fx-text-fill: #5363d8; -fx-font-size: 12px;" text="0 évaluation · 0 configurée" />
-                            </HBox>
-                            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefHeight="310.0" style="-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;" VBox.vgrow="ALWAYS">
-                                <content>
-                                    <VBox fx:id="assignmentsContainer" spacing="10.0" style="-fx-background-color: transparent;" />
-                                </content>
-                            </ScrollPane>
-                            <Button onAction="#onExportCalendar" style="-fx-background-color: #5363d8; -fx-background-radius: 8px; -fx-padding: 10px 14px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Exporter toutes les évaluations (.ics)" />
-            <Label style="-fx-font-size: 11px; -fx-text-fill: #8994a8;" text="Ouvrez une remise, indiquez son estimation et son avancement, puis enregistrez-la pour l'inclure au planning." wrapText="true" />
-                        </VBox>
-
-                        <VBox spacing="14.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;" HBox.hgrow="ALWAYS">
-                            <VBox spacing="4.0">
-                                <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Mes cours et objectifs" />
-                                <Label style="-fx-font-size: 12px; -fx-text-fill: #8994a8;" text="Objectifs des cours de la session courante" />
-                            </VBox>
-                            <HBox alignment="BOTTOM_LEFT" spacing="10.0" style="-fx-padding: 0 8px 2px 8px;">
-                                <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #8994a8;" text="COURS" HBox.hgrow="ALWAYS" />
-                                <VBox alignment="CENTER" spacing="5.0">
-                                    <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #8994a8;" text="NOTE VISÉE" />
-                                    <HBox alignment="CENTER" spacing="8.0">
-                                        <Label alignment="CENTER" prefWidth="70.0" style="-fx-font-size: 10px; -fx-text-fill: #8994a8;" text="Pourcentage" />
-                                        <Label alignment="CENTER" prefWidth="58.0" style="-fx-font-size: 10px; -fx-text-fill: #8994a8;" text="Lettre" />
-                                    </HBox>
-                                </VBox>
-                            </HBox>
-                            <VBox fx:id="courseGoalsContainer" spacing="11.0" VBox.vgrow="ALWAYS" />
-                            <Label style="-fx-font-size: 11px; -fx-text-fill: #8994a8;" text="Les cotes sont converties selon le barème propre à chaque cours." wrapText="true" />
-                        </VBox>
+                <graphic>
+                    <HBox alignment="CENTER_LEFT" spacing="10.0">
+                        <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Remises à venir" />
+                        <Label fx:id="assignmentCountLabel" style="-fx-background-color: #eef0ff; -fx-background-radius: 12px; -fx-padding: 6px 10px; -fx-text-fill: #5363d8; -fx-font-size: 12px;" text="0 évaluation" />
                     </HBox>
+                </graphic>
+                <content>
+                    <VBox spacing="14.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
+                        <VBox fx:id="assignmentsContainer" spacing="10.0" style="-fx-background-color: transparent;" />
+                        <Button onAction="#onExportCalendar" style="-fx-background-color: #5363d8; -fx-background-radius: 8px; -fx-padding: 10px 14px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Exporter toutes les évaluations (.ics)" />
+                    </VBox>
                 </content>
             </TitledPane>
 
-        <VBox spacing="16.0" alignment="CENTER"
-              style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
+            <TitledPane expanded="true"
+                        styleClass="dashboard-section" stylesheets="@espace_etudiant.css">
+                <graphic>
+                    <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;"
+                           text="Objectifs des cours" />
+                </graphic>
+                <content>
+                    <VBox spacing="14.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
+                        <VBox spacing="4.0">
+                            <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Mes cours et objectifs" />
+                        </VBox>
+                        <HBox alignment="BOTTOM_LEFT" spacing="10.0" style="-fx-padding: 0 8px 2px 8px;">
+                            <Label alignment="CENTER" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #8994a8;" text="COURS" HBox.hgrow="ALWAYS" />
+                            <VBox alignment="CENTER" spacing="5.0">
+                                <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #8994a8;" text="NOTE VISÉE" />
+                            </VBox>
+                        </HBox>
+                        <VBox fx:id="courseGoalsContainer" spacing="11.0" style="-fx-background-color: transparent;" />
+                    </VBox>
+                </content>
+            </TitledPane>
+            </VBox>
 
-            <Button fx:id="configureDayButton"
-                    onAction="#onConfigureDay"
-                    text="Configurer ma journée"
-                    style="-fx-background-color: #5363d8; -fx-background-radius: 8px; -fx-padding: 12px 18px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" />
+        <VBox fx:id="dayConfigurationSection" spacing="16.0" alignment="CENTER"
+              visible="true" managed="true">
+
+            <Button fx:id="configureDayButton" onAction="#onConfigureDay" text="Planifier ma journée"
+                    style="-fx-background-color: #5363d8; -fx-background-radius: 10px; -fx-padding: 10px 15px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" />
 
             <VBox fx:id="dayConfigurationContainer"
                   spacing="16.0"
                   visible="false"
-                  managed="false">
+                  managed="false"
+                  style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
 
                 <HBox alignment="CENTER_LEFT" spacing="14.0">
 
@@ -200,6 +196,7 @@
 
             </VBox>
 
+            <Region minHeight="32.0" prefHeight="32.0" maxHeight="32.0" />
         </VBox>
     </content>
 </ScrollPane>
