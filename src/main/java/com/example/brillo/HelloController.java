@@ -9,6 +9,7 @@ import com.example.brillo.domaine.Evaluation;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Alert;
@@ -17,6 +18,8 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -134,6 +137,29 @@ public class HelloController {
         assignmentsContainer.getChildren().setAll(
                 assignmentCards.stream().map(card -> card.root).toList());
         updateAssignmentCount();
+        installNavigationTabs();
+    }
+
+    private void installNavigationTabs() {
+        Node header = dashboardContent.getChildren().get(0);
+        List<Node> dashboardSections = new ArrayList<>(
+                dashboardContent.getChildren().subList(1, dashboardContent.getChildren().size()));
+        dashboardContent.getChildren().clear();
+
+        VBox dashboardTabContent = new VBox(24.0);
+        dashboardTabContent.getChildren().setAll(dashboardSections);
+
+        Tab dashboardTab = new Tab("Tableau de bord", dashboardTabContent);
+        Tab calendarTab = new Tab("Calendrier", new WeeklyCalendarView(cours));
+        dashboardTab.setClosable(false);
+        calendarTab.setClosable(false);
+
+        TabPane tabs = new TabPane(dashboardTab, calendarTab);
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        tabs.setPrefHeight(680.0);
+        tabs.setMinHeight(560.0);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
+        dashboardContent.getChildren().setAll(header, tabs);
     }
 
     private void populateCourseGoals() {
