@@ -112,8 +112,8 @@ public class HelloController {
     }
 
     public void init_controlleur(){
-        Cours premierCours = api.getListeCours("A26").getFirst();
-        for (Evaluation info : api.getListeEvaluations(premierCours.getId())) {
+        Cours premierCours = api.getListeCours("A26", s -> {}).getFirst();
+        for (Evaluation info : api.getListeEvaluations(premierCours.getId(), premierCours.getNom(), s -> {})) {
             AssignmentCard card = new AssignmentCard(info,premierCours.getNom());
             assignmentCards.add(card);
             assignmentsContainer.getChildren().add(card.root);

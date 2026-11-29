@@ -38,12 +38,6 @@ public class API {
         return userInfo;
     }
 
-    public List<Cours> getListeCours(String session) {
-        return getListeCours(session, warning -> {
-            throw new IllegalArgumentException(warning);
-        });
-    }
-
     public List<Cours> getListeCours(String session, Consumer<String> warnings) {
         ListeCours listeCours =  sendRequest(
                 HttpRequest.newBuilder()
@@ -56,13 +50,7 @@ public class API {
         return cours;
     }
 
-    public List<Evaluation> getListeEvaluations(String idCour) {
-        return getListeEvaluations(idCour, idCour, warning -> {
-            throw new IllegalArgumentException(warning);
-        });
-    }
-
-    private List<Evaluation> getListeEvaluations(String idCour, String nomCours, Consumer<String> warnings) {
+    public List<Evaluation> getListeEvaluations(String idCour, String nomCours, Consumer<String> warnings) {
         ListeEvaluations evaluations = sendRequest(
                 HttpRequest.newBuilder()
                         .uri(URI.create(
