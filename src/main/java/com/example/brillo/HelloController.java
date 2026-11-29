@@ -8,27 +8,39 @@ import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import com.example.brillo.algorithme.Planificateur;
 import com.example.brillo.domaine.Planning;
 import com.example.brillo.domaine.SeanceEtude;
+
+import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+
 import com.example.brillo.domaine.PreferencesUtilisateur;
+
 import java.time.LocalDate;
+
 import javafx.scene.control.ProgressBar;
+
 import java.time.format.DateTimeFormatter;
 
 import static java.time.LocalDateTime.now;
@@ -209,6 +221,66 @@ public class HelloController {
             plannerResultContainer.setVisible(true);
             plannerResultContainer.setManaged(true);
         }
+    }
+
+    @FXML
+    private void onExportCalendar() {
+        if (api == null) {
+            showExportError("La connexion à Brio n'est pas disponible.");
+            return;
+        }
+
+        TextInputDialog sessionDialog = new TextInputDialog();
+        sessionDialog.setTitle("Exporter le calendrier");
+        sessionDialog.setHeaderText("Choisissez la session Brio à exporter");
+        sessionDialog.setContentText("Code de session :");
+        Optional<String> session = sessionDialog.showAndWait()
+                .map(String::trim)
+                .filter(value -> !value.isBlank());
+        if (session.isEmpty()) {
+            return;
+        }
+
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Enregistrer le calendrier");
+        fileChooser.setInitialFileName("evaluations.ics");
+        fileChooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("Fichier calendrier iCalendar (*.ics)", "*.ics"));
+        File file = fileChooser.showSaveDialog(assignmentsContainer.getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+
+        try {
+            List<String> warnings = new ArrayList<>();
+            List<Cours> cours = api.getListeCours(session.get(), warnings::add);
+            List<Evaluation> evaluations = cours.stream()
+                    .flatMap(cour -> cour.getEvaluations().stream())
+                    .toList();
+            Files.writeString(file.toPath(), IcsCalendarExporter.generate(cours), StandardCharsets.UTF_8);
+            Alert confirmation = new Alert(warnings.isEmpty() ? Alert.AlertType.INFORMATION : Alert.AlertType.WARNING);
+            confirmation.setTitle("Export terminé");
+            confirmation.setHeaderText(warnings.isEmpty()
+                    ? "Calendrier enregistré"
+                    : "Calendrier enregistré avec des avertissements");
+            String content = evaluations.size() + " évaluation(s) exportée(s).";
+            if (!warnings.isEmpty()) {
+                content += "\n\nÉvaluations ignorées :\n- " + String.join("\n- ", warnings);
+            }
+            confirmation.setContentText(content);
+            confirmation.showAndWait();
+        } catch (IOException | RuntimeException exception) {
+            showExportError("Impossible de récupérer les évaluations ou d'enregistrer le calendrier : "
+                    + exception.getMessage());
+        }
+    }
+
+    private void showExportError(String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Erreur d'export");
+        alert.setHeaderText("Le calendrier n'a pas pu être exporté");
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 
     private void linkGradeInputs(TextField percentageField, TextField letterField) {
@@ -411,7 +483,6 @@ public class HelloController {
     }
 
 
-
     private static Double parsePercentage(String text) {
         if (text == null || text.isBlank()) {
             return null;
@@ -480,7 +551,7 @@ public class HelloController {
 
             Label titleLabel = new Label(info.getNom());
             titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #29364d;");
-            Label courseLabel = new Label(nomCourse + "  ·  " + info.calculerJoursRestants(now()));
+            Label courseLabel = new Label(nomCourse + "  ·  " + info.calculerJoursRestantsFormatee(now()));
             courseLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #8994a8;");
             VBox titleBox = new VBox(4, titleLabel, courseLabel);
             HBox.setHgrow(titleBox, Priority.ALWAYS);
