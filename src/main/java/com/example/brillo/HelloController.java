@@ -496,7 +496,7 @@ public class HelloController {
 
             Label titleLabel = new Label(info.getNom());
             titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #29364d;");
-            Label courseLabel = new Label(nomCourse + "  ·  " + info.calculerJoursRestants(now()));
+            Label courseLabel = new Label(nomCourse + "  ·  " + info.calculerJoursRestantsFormatee(now()));
             courseLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #8994a8;");
             VBox titleBox = new VBox(4, titleLabel, courseLabel);
             HBox.setHgrow(titleBox, Priority.ALWAYS);

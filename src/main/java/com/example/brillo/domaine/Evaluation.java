@@ -150,6 +150,23 @@ public class Evaluation {
         return Math.max(0, minutesRestantes / 1440.0);
     }
 
+    public String calculerJoursRestantsFormatee(LocalDateTime dateReference) {
+        if (dateReference == null || dateEvaluation == null) {
+            return "Date inconnue";
+        }
+
+        double nbJours = calculerJoursRestants(dateReference);
+        int joursRestants = (int) Math.floor(nbJours);
+
+        if (joursRestants == 0) {
+            return "Aujourd'hui";
+        }
+        if (joursRestants == 1) {
+            return "Demain";
+        }
+
+        return "Dans " + joursRestants + " jours";
+    }
     public boolean estTerminee() {
         return estConfiguree() && progression == 100;
     }
