@@ -11,6 +11,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.text.MessageFormat;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class API {
@@ -41,19 +42,58 @@ public class API {
                                 MessageFormat.format("https://apis.brioeducation.ca/sites/sites/-/resultats?idutilisateur={0}&codesession={2}&idorganisation={1}", userID, ulavalID, session))),
                 ListeCours.class
         );
-        List<Cours> cours = listeCours.elements().stream().map(element -> new Cours(element.idSite(), element.nomSite(), element.noteCumuleePubliee().valeur(), -1)).toList();
-        cours.forEach(cour -> cour.ajouterRemises(getListeEvaluations(cour.getId())));
+        //todo dimitri modifier noteActuelle par element.noteCumuleePubliee().valeur()
+        List<Cours> cours = creerCours(listeCours);
+        cours.stream()
+                .filter(cour -> cour.getId() != null && !cour.getId().isBlank())
+                .forEach(cour -> cour.ajouterRemises(getListeEvaluations(cour.getId())));
         return cours;
     }
 
     public List<Evaluation> getListeEvaluations(String idCour) {
+        if (idCour == null || idCour.isBlank()) {
+            return List.of();
+        }
+
         ListeEvaluations evaluations = sendRequest(
                 HttpRequest.newBuilder()
                         .uri(URI.create(
                                 MessageFormat.format("https://apis.brioeducation.ca/sites/sites/{0}/evaluations/?sommativesPonderation=false", idCour))),
                 ListeEvaluations.class
         );
-        return evaluations.elements().stream().map(element -> new Evaluation(element.idEvaluation(), element.titre(), element.periodeDisponibiliteEffective().horodateFin().toLocalDateTime(), element.ponderation().valeur())).toList();
+
+        return creerEvaluations(evaluations);
+    }
+
+    static List<Cours> creerCours(ListeCours listeCours) {
+        if (listeCours == null || listeCours.elements() == null) {
+            return List.of();
+        }
+
+        return listeCours.elements().stream()
+                .filter(Objects::nonNull)
+                .map(element -> new Cours(element.idSite(), element.nomSite(), 0, 0))
+                .toList();
+    }
+
+    static List<Evaluation> creerEvaluations(ListeEvaluations evaluations) {
+        if (evaluations == null || evaluations.elements() == null) {
+            return List.of();
+        }
+
+        return evaluations.elements().stream()
+                .filter(Objects::nonNull)
+                .map(element -> {
+                    var periode = element.periodeDisponibiliteEffective();
+                    var horodateFin = periode == null ? null : periode.horodateFin();
+                    var ponderation = element.ponderation();
+                    return new Evaluation(
+                            element.idEvaluation(),
+                            element.titre(),
+                            horodateFin == null ? null : horodateFin.toLocalDateTime(),
+                            ponderation == null ? 0 : ponderation.valeur());
+                })
+                .toList();
     }
 
 

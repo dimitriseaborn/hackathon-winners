@@ -20,6 +20,7 @@ public class HelloApplication extends Application {
             Scene scene = new Scene(fxmlLoader.load(), 1240, 820);
             HelloController controller = fxmlLoader.getController();
             controller.setApi(api);
+            controller.init_controlleur();
 
             stage.setTitle("Study Flow");
             stage.setScene(scene);

@@ -140,6 +140,9 @@ public class Evaluation {
     }
 
     public double calculerJoursRestants(LocalDateTime dateReference) {
+        if (dateReference == null || dateEvaluation == null) {
+            return 0;
+        }
 
         long minutesRestantes = Duration.between(
                 dateReference, dateEvaluation).toMinutes();
@@ -155,4 +158,6 @@ public class Evaluation {
         return !estTerminee() &&
                 LocalDateTime.now().isAfter(dateEvaluation);
     }
+
+
 }

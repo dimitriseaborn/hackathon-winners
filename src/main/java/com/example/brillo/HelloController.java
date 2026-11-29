@@ -1,6 +1,8 @@
 package com.example.brillo;
 
 import com.example.brillo.brioAPI.API;
+import com.example.brillo.domaine.Cours;
+import com.example.brillo.domaine.Evaluation;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -26,6 +28,8 @@ import com.example.brillo.domaine.PreferencesUtilisateur;
 import java.time.LocalDate;
 import javafx.scene.control.ProgressBar;
 import java.time.format.DateTimeFormatter;
+
+import static java.time.LocalDateTime.now;
 
 public class HelloController {
 
@@ -98,8 +102,12 @@ public class HelloController {
         linkGradeInputs(frenchPercentageGoal, frenchLetterGoal);
         linkGradeInputs(englishPercentageGoal, englishLetterGoal);
 
-        for (AssignmentInfo info : SAMPLE_ASSIGNMENTS) {//todo modidifer ici
-            AssignmentCard card = new AssignmentCard(info);
+    }
+
+    public void init_controlleur(){
+        Cours premierCours = api.getListeCours("A26").getFirst();
+        for (Evaluation info : api.getListeEvaluations(premierCours.getId())) {
+            AssignmentCard card = new AssignmentCard(info,premierCours.getNom());
             assignmentCards.add(card);
             assignmentsContainer.getChildren().add(card.root);
         }
@@ -405,7 +413,7 @@ public class HelloController {
     }
 
     private final class AssignmentCard {
-        private final AssignmentInfo info;
+        private final Evaluation info;
         private final VBox root = new VBox(9);
         private final VBox editor = new VBox(10);
         private final Label statusLabel = new Label("À configurer");
@@ -415,17 +423,17 @@ public class HelloController {
         private double estimatedHours = 1;
         private int progressPercent;
 
-        private AssignmentCard(AssignmentInfo info) {
+        private AssignmentCard(Evaluation info, String nomCourse) {
             this.info = info;
             root.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 10px;");
 
-            Label titleLabel = new Label(info.title());
+            Label titleLabel = new Label(info.getNom());
             titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #29364d;");
-            Label courseLabel = new Label(info.course() + "  ·  " + info.dueLabel());
+            Label courseLabel = new Label(nomCourse + "  ·  " + info.calculerJoursRestants(now()));
             courseLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #8994a8;");
             VBox titleBox = new VBox(4, titleLabel, courseLabel);
             HBox.setHgrow(titleBox, Priority.ALWAYS);
-            Label weightLabel = new Label(info.weightPercent() + " % de la note");
+            Label weightLabel = new Label(info.getPonderation() + " % de la note");
             weightLabel.setStyle("-fx-background-color: #eef0ff; -fx-background-radius: 10px; -fx-padding: 6px 9px; -fx-text-fill: #5363d8; -fx-font-size: 11px; -fx-font-weight: bold;");
             statusLabel.setStyle("-fx-background-color: #fff0e8; -fx-background-radius: 10px; -fx-padding: 6px 9px; -fx-text-fill: #d97742; -fx-font-size: 11px;");
 
