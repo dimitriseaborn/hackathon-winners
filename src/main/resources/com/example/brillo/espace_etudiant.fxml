@@ -6,7 +6,7 @@
 
 <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefHeight="732.0" prefWidth="851.0" style="-fx-background-color: #f4f7fb; -fx-background: #f4f7fb;" vbarPolicy="AS_NEEDED" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.brillo.HelloController">
     <content>
-        <VBox prefWidth="1100.0" spacing="24.0" style="-fx-background-color: #f4f7fb; -fx-font-family: 'Arial';">
+        <VBox fx:id="dashboardContent" prefWidth="1100.0" spacing="24.0" style="-fx-background-color: #f4f7fb; -fx-font-family: 'Arial';">
             <padding>
                 <Insets bottom="28.0" left="34.0" right="34.0" top="28.0" />
             </padding>
@@ -42,7 +42,7 @@
                         <VBox spacing="14.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;" HBox.hgrow="ALWAYS">
                             <VBox spacing="4.0">
                                 <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Mes cours et objectifs" />
-                                <Label style="-fx-font-size: 12px; -fx-text-fill: #8994a8;" text="Saisissez la note visée pour chaque cours" />
+                                <Label style="-fx-font-size: 12px; -fx-text-fill: #8994a8;" text="Objectifs des cours de la session courante" />
                             </VBox>
                             <HBox alignment="BOTTOM_LEFT" spacing="10.0" style="-fx-padding: 0 8px 2px 8px;">
                                 <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #8994a8;" text="COURS" HBox.hgrow="ALWAYS" />
@@ -54,44 +54,8 @@
                                     </HBox>
                                 </VBox>
                             </HBox>
-                            <VBox spacing="11.0" VBox.vgrow="ALWAYS">
-                                <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 11px;">
-                                    <Label style="-fx-font-size: 14px; -fx-text-fill: #29364d;" text="Mathématiques" HBox.hgrow="ALWAYS" />
-                                    <HBox spacing="8.0">
-                                        <TextField fx:id="mathPercentageGoal" prefWidth="70.0" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: white;" text="90" />
-                                        <TextField fx:id="mathLetterGoal" prefWidth="58.0" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: white;" text="A" />
-                                    </HBox>
-                                </HBox>
-                                <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 11px;">
-                                    <Label style="-fx-font-size: 14px; -fx-text-fill: #29364d;" text="Biologie" HBox.hgrow="ALWAYS" />
-                                    <HBox spacing="8.0">
-                                        <TextField fx:id="biologyPercentageGoal" prefWidth="70.0" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: white;" text="90" />
-                                        <TextField fx:id="biologyLetterGoal" prefWidth="58.0" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: white;" text="A" />
-                                    </HBox>
-                                </HBox>
-                                <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 11px;">
-                                    <Label style="-fx-font-size: 14px; -fx-text-fill: #29364d;" text="Histoire" HBox.hgrow="ALWAYS" />
-                                    <HBox spacing="8.0">
-                                        <TextField fx:id="historyPercentageGoal" prefWidth="70.0" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: white;" text="85" />
-                                        <TextField fx:id="historyLetterGoal" prefWidth="58.0" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: white;" text="B" />
-                                    </HBox>
-                                </HBox>
-                                <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 11px;">
-                                    <Label style="-fx-font-size: 14px; -fx-text-fill: #29364d;" text="Français" HBox.hgrow="ALWAYS" />
-                                    <HBox spacing="8.0">
-                                        <TextField fx:id="frenchPercentageGoal" prefWidth="70.0" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: white;" text="85" />
-                                        <TextField fx:id="frenchLetterGoal" prefWidth="58.0" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: white;" text="B" />
-                                    </HBox>
-                                </HBox>
-                                <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 11px;">
-                                    <Label style="-fx-font-size: 14px; -fx-text-fill: #29364d;" text="Anglais" HBox.hgrow="ALWAYS" />
-                                    <HBox spacing="8.0">
-                                        <TextField fx:id="englishPercentageGoal" prefWidth="70.0" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: white;" text="85" />
-                                        <TextField fx:id="englishLetterGoal" prefWidth="58.0" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: white;" text="B" />
-                                    </HBox>
-                                </HBox>
-                            </VBox>
-                            <Label style="-fx-font-size: 11px; -fx-text-fill: #8994a8;" text="Vous pourrez ajouter ou modifier vos cours ici." />
+                            <VBox fx:id="courseGoalsContainer" spacing="11.0" VBox.vgrow="ALWAYS" />
+                            <Label style="-fx-font-size: 11px; -fx-text-fill: #8994a8;" text="Les cotes sont converties selon le barème propre à chaque cours." wrapText="true" />
                         </VBox>
                     </HBox>
                 </content>
