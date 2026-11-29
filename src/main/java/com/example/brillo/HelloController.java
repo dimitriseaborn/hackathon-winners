@@ -4,14 +4,14 @@ import com.example.brillo.brioAPI.API;
 import com.example.brillo.brioAPI.EchelleCoteConverter;
 import com.example.brillo.brioAPI.dto.EchelleCote;
 import com.example.brillo.brioAPI.dto.ListeSession;
+import com.example.brillo.brioAPI.dto.EvaluationsDetails;
 import com.example.brillo.domaine.Cours;
 import com.example.brillo.domaine.CreneauEtude;
 import com.example.brillo.domaine.Evaluation;
 import com.example.brillo.domaine.PeriodeDisponibilite;
-import javafx.animation.AnimationTimer;
+import com.example.brillo.domaine.Statistiques;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.FXML;
-import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -25,7 +25,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.control.Tooltip;
@@ -36,7 +35,6 @@ import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import com.example.brillo.algorithme.Planificateur;
-import com.example.brillo.domaine.Planning;
 import com.example.brillo.domaine.SeanceEtude;
 
 import java.io.File;
@@ -55,45 +53,23 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.StringJoiner;
 
-import com.example.brillo.domaine.PreferencesUtilisateur;
 
 import java.time.LocalDate;
 
-import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
 
 import java.time.format.DateTimeFormatter;
 
 import static java.time.LocalDateTime.now;
-import javafx.scene.Parent;
-import com.example.brillo.domaine.Statistiques;
-import com.example.brillo.brioAPI.dto.EvaluationsDetails;
-import java.util.HashMap;
-import java.util.Map;
 
 public class HelloController {
 
     private API api;
     private static final String SESSION_COURANTE = "A26";
-    private static final List<AssignmentInfo> SAMPLE_ASSIGNMENTS = List.of(
-            new AssignmentInfo("Révision du chapitre 6", "Mathématiques", "Aujourd'hui", 20),
-            new AssignmentInfo("Compte rendu de laboratoire", "Biologie", "Demain", 25),
-            new AssignmentInfo("Lecture : pages 42–68", "Histoire", "Dans 2 jours", 15),
-            new AssignmentInfo("Exercices de grammaire", "Français", "Dans 3 jours", 10),
-            new AssignmentInfo("Préparer la présentation", "Anglais", "Dans 5 jours", 30)
-    );
-    private List<Cours> cours;
-    private PreferencesUtilisateur preferences;
-    */
     private List<Cours> cours = new ArrayList<>();
     private WeeklyCalendarView calendrier;
+    private final Planificateur planificateur = new Planificateur();
 
-    /* Code de planification quotidienne conservé en commentaire.
-    private final Planificateur planificateur =
-            new Planificateur();
-
-    private Planning planning;
-    */
     @FXML
     private VBox assignmentsContainer;
     @FXML
@@ -104,66 +80,24 @@ public class HelloController {
     private VBox dashboardContent;
     @FXML
     private ScrollPane mainScrollPane;
-    /*
-    @FXML
-    private TextArea plannerResultArea;
-    */
     @FXML
     private Button statisticsButton;
-    /*
-    @FXML
-    private Button configureDayButton;
-    @FXML
-    private VBox dayConfigurationSection;
-    @FXML
-    private VBox dayConfigurationContainer;
-    @FXML
-    private TextField availableTimeField;
-    @FXML
-    private VBox plannerResultContainer;
-    @FXML
-    private VBox dayPlannerContainer;
-    @FXML
-    private VBox studySessionsContainer;
-    @FXML
-    private Label plannerDateLabel;
-    @FXML
-    private Label availableTimeLabel;
-    @FXML
-    private Label plannedCoursesLabel;
-    */
     @FXML
     private Label greetingLabel;
 
     private final List<AssignmentCard> assignmentCards = new ArrayList<>();
 
     public void init_controlleur() {
-
         cours = api.getListeCours(SESSION_COURANTE, s -> {});
         populateCourseGoals();
-
         assignmentCards.clear();
 
         for (Cours matiere : cours) {
-
             for (Evaluation evaluation : matiere.getEvaluations()) {
                 if (evaluation.estTerminee() || evaluation.estEnRetard()) {
                     continue;
                 }
-
-                AssignmentCard card = new AssignmentCard(
-                        evaluation,
-                        matiere.getNom());
-
-    public void init_controlleur() {
-        //todo ne pas mettre les remises deja passee
-        cours = api.getListeCours("A26", s -> {});
-        for (Cours c : cours) {
-            List<Evaluation> evaluations = c.getEvaluations();
-            c.ajouterRemises(evaluations);
-            for (Evaluation info : evaluations) {
-                AssignmentCard card = new AssignmentCard(info, c.getNom());
-                assignmentCards.add(card);
+                assignmentCards.add(new AssignmentCard(evaluation, matiere.getNom()));
             }
         }
 
@@ -287,133 +221,14 @@ public class HelloController {
         Stage statisticsStage = new Stage();
         statisticsStage.initOwner((Stage) statisticsButton.getScene().getWindow());
         statisticsStage.setTitle("Study Flow · Mes statistiques");
-        statisticsStage.setScene(new Scene(root, 1240, 900));
         statisticsStage.setMinWidth(1240);
-        Scene scene = new Scene(loader.load(), 1240, 900);
+        Scene scene = new Scene(root, 1240, 900);
         statisticsStage.setScene(scene);
         statisticsStage.setMinHeight(820);
         statisticsStage.show();
         WindowSizing.ajusterLargeurMinimale(statisticsStage, (Region) scene.getRoot());
     }
 
-    /*
-    @FXML
-    private void onConfigureDay() {
-        configureDayButton.setVisible(false);
-        configureDayButton.setManaged(false);
-
-        dayPlannerContainer.setVisible(false);
-        dayPlannerContainer.setManaged(false);
-
-        dayConfigurationSection.setVisible(true);
-        dayConfigurationSection.setManaged(true);
-        dayConfigurationContainer.setVisible(true);
-        dayConfigurationContainer.setManaged(true);
-        scrollToBottomAfterLayout(availableTimeField);
-    }
-
-    @FXML
-    private void onCreatePlan() {
-        Node scrollTarget = plannerResultContainer;
-        try {
-            int minutes = parseAvailableMinutes(availableTimeField.getText());
-
-            LocalDate aujourdHui = LocalDate.now();
-
-            preferences = new PreferencesUtilisateur();
-
-            preferences.setTempsDisponible(
-                    aujourdHui.getDayOfWeek(),
-                    minutes);
-
-            // Appel de notre algorithme
-            planning = planificateur.genererPlanning(
-                    cours,
-                    preferences,
-                    aujourdHui,
-                    aujourdHui);
-
-            plannerResultContainer.setVisible(false);
-            plannerResultContainer.setManaged(false);
-
-            displayDayPlanner();
-            scrollTarget = dayPlannerContainer;
-
-        } catch (IllegalArgumentException e) {
-
-            plannerResultArea.setText(
-                    "Configuration invalide : " + e.getMessage());
-
-            plannerResultContainer.setVisible(true);
-            plannerResultContainer.setManaged(true);
-        }
-        scrollToNodeAfterLayout(scrollTarget, null);
-    }
-
-    private void scrollToBottomAfterLayout(Node focusTarget) {
-        scrollToNodeAfterLayout(mainScrollPane.getContent(), focusTarget);
-    }
-
-    private void scrollToNodeAfterLayout(Node scrollTarget, Node focusTarget) {
-        if (focusTarget != null) {
-            focusTarget.requestFocus();
-        }
-
-        AnimationTimer scrollTimer = new AnimationTimer() {
-            private double previousContentHeight = -1;
-            private double previousViewportHeight = -1;
-            private int stableFrames;
-            private int elapsedFrames;
-
-            @Override
-            public void handle(long now) {
-                if (mainScrollPane.getScene() == null || mainScrollPane.getContent() == null) {
-                    stop();
-                    return;
-                }
-
-                Parent sceneRoot = mainScrollPane.getScene().getRoot();
-                Node content = mainScrollPane.getContent();
-                sceneRoot.applyCss();
-                sceneRoot.layout();
-                content.applyCss();
-                if (content instanceof Parent contentParent) {
-                    contentParent.layout();
-                }
-                mainScrollPane.layout();
-
-                double contentHeight = content.getLayoutBounds().getHeight();
-                double viewportHeight = mainScrollPane.getViewportBounds().getHeight();
-                Bounds targetBounds = content.sceneToLocal(
-                        scrollTarget.localToScene(scrollTarget.getBoundsInLocal()));
-                double maxOffset = Math.max(0, contentHeight - viewportHeight);
-                double scrollOffset = Math.min(maxOffset,
-                        Math.max(0, targetBounds.getMaxY() + 24 - viewportHeight));
-                double scrollRange = mainScrollPane.getVmax() - mainScrollPane.getVmin();
-                double scrollValue = maxOffset == 0
-                        ? mainScrollPane.getVmin()
-                        : mainScrollPane.getVmin() + scrollRange * scrollOffset / maxOffset;
-                mainScrollPane.setVvalue(scrollValue);
-
-                if (Math.abs(contentHeight - previousContentHeight) < 0.5
-                        && Math.abs(viewportHeight - previousViewportHeight) < 0.5) {
-                    stableFrames++;
-                } else {
-                    stableFrames = 0;
-                }
-                previousContentHeight = contentHeight;
-                previousViewportHeight = viewportHeight;
-                elapsedFrames++;
-
-                if (stableFrames >= 3 || elapsedFrames >= 120) {
-                    mainScrollPane.setVvalue(scrollValue);
-                    stop();
-                }
-            }
-        };
-        scrollTimer.start();
-    }
-    */
 
     @FXML
     private void onExportCalendar() {
@@ -546,96 +361,6 @@ public class HelloController {
     }
 
 
-    /*
-    private HBox createStudySessionCard(
-            String cours,
-            String evaluation,
-            String echeance,
-            int duree,
-            double progression,
-            String couleur) {
-
-        HBox card = new HBox(15);
-        card.setAlignment(Pos.CENTER_LEFT);
-
-        card.setStyle(
-                "-fx-background-color: #f8f9fc;" +
-                        "-fx-background-radius: 10px;" +
-                        "-fx-padding: 16px;");
-
-        Label courseLabel = new Label(
-                cours.toUpperCase(Locale.ROOT));
-
-        courseLabel.setStyle(
-                "-fx-font-size: 11px;" +
-                        "-fx-font-weight: bold;" +
-                        "-fx-text-fill: " + couleur + ";");
-
-        Label evaluationLabel = new Label(evaluation);
-
-        evaluationLabel.setStyle(
-                "-fx-font-size: 15px;" +
-                        "-fx-font-weight: bold;" +
-                        "-fx-text-fill: #29364d;");
-
-        Label deadlineLabel = new Label(
-                "Échéance : " + echeance);
-
-        deadlineLabel.setStyle(
-                "-fx-font-size: 12px;" +
-                        "-fx-text-fill: #8994a8;");
-
-        ProgressBar progressBar =
-                new ProgressBar(progression / 100.0);
-
-        progressBar.setMaxWidth(Double.MAX_VALUE);
-        progressBar.setStyle("-fx-accent: " + couleur + ";");
-
-        Label progressLabel =
-                new Label(formatNumber(progression) + " %");
-
-        HBox progressRow =
-                new HBox(10, progressBar, progressLabel);
-
-        progressRow.setAlignment(Pos.CENTER_LEFT);
-
-        HBox.setHgrow(progressBar, Priority.ALWAYS);
-
-        VBox information = new VBox(
-                6,
-                courseLabel,
-                evaluationLabel,
-                deadlineLabel,
-                progressRow);
-
-        HBox.setHgrow(information, Priority.ALWAYS);
-
-        Label durationTitle = new Label("À travailler");
-
-        Label durationLabel =
-                new Label(formatDuration(duree));
-
-        durationLabel.setStyle(
-                "-fx-font-size: 20px;" +
-                        "-fx-font-weight: bold;" +
-                        "-fx-text-fill: #5363d8;");
-
-        VBox durationBox = new VBox(
-                5, durationTitle, durationLabel);
-
-        durationBox.setAlignment(Pos.CENTER);
-
-        durationBox.setStyle(
-                "-fx-background-color: #eef0ff;" +
-                        "-fx-background-radius: 8px;" +
-                        "-fx-padding: 12px;");
-
-        card.getChildren().addAll(
-                information, durationBox);
-
-        return card;
-    }
-
     private void actualiserPlanningCalendrier(List<PeriodeDisponibilite> disponibilites) {
         List<CreneauEtude> creneaux = disponibilites.stream()
                 .map(periode -> new CreneauEtude(periode.debut(), periode.fin()))
@@ -680,93 +405,6 @@ public class HelloController {
         return heures + " h " + reste + " min";
     }
 
-    private static int parseAvailableMinutes(String text) {
-        String duration = text.strip().toLowerCase(Locale.ROOT);
-        double hours;
-        if (duration.matches("[0-9]{1,2}\\s*h(\\s*[0-9]{1,2}(\\s*(min|minutes?))?)?")) {
-            String[] parts = duration.split("h", 2);
-            String minuteText = parts[1].replaceFirst("\\s*(min|minutes?)$", "").strip();
-            int minutes = minuteText.isEmpty() ? 0 : Integer.parseInt(minuteText);
-            if (minutes >= 60) {
-                throw new IllegalArgumentException("Les minutes doivent être comprises entre 0 et 59.");
-            }
-            hours = Integer.parseInt(parts[0].strip()) + minutes / 60.0;
-        } else {
-            try {
-                hours = Double.parseDouble(duration.replace(',', '.'));
-            } catch (NumberFormatException exception) {
-                throw new IllegalArgumentException("Saisissez une durée comme 4 h 30 min.", exception);
-            }
-        }
-        if (!Double.isFinite(hours) || hours < 0 || hours > 24) {
-            throw new IllegalArgumentException("Le temps disponible doit être compris entre 0 et 24 heures.");
-        }
-        return (int) Math.round(hours * 60);
-    }
-
-
-    private void displayDayPlanner() {
-
-        plannerDateLabel.setText(
-                planning.getDateDebut().format(
-                        DateTimeFormatter.ofPattern(
-                                "EEEE d MMMM yyyy",
-                                Locale.FRENCH)));
-
-        availableTimeLabel.setText(
-                formatDuration(preferences.getTempsDisponible(planning.getDateDebut().getDayOfWeek())));
-
-        // Nombre de matières réellement sélectionnées
-        long nombreCours = planning.getSeances().stream()
-                .map(seance -> seance.getCours().getId())
-                .distinct()
-                .count();
-
-        plannedCoursesLabel.setText(
-                Long.toString(nombreCours));
-
-        studySessionsContainer.getChildren().clear();
-
-        // Affichage des séances générées
-        for (SeanceEtude seance : planning.getSeances()) {
-
-            Cours matiere = seance.getCours();
-            Evaluation evaluation = seance.getRemise();
-
-            String echeance = evaluation.getDateEvaluation()
-                    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-
-            studySessionsContainer.getChildren().add(
-                    createStudySessionCard(
-                            matiere.getNom(),
-                            evaluation.getNom(),
-                            echeance,
-                            seance.getDuree(),
-                            evaluation.getProgression(),
-                            "#5363d8"
-                    )
-            );
-        }
-
-        if (planning.estVide()) {
-
-            studySessionsContainer.getChildren().add(
-                    new Label("Aucune séance à planifier aujourd'hui."));
-        }
-
-        // Masquer le formulaire
-        dayConfigurationSection.setVisible(false);
-        dayConfigurationSection.setManaged(false);
-        dayConfigurationContainer.setVisible(false);
-        dayConfigurationContainer.setManaged(false);
-
-        // Afficher le planning
-        dayPlannerContainer.setVisible(true);
-        dayPlannerContainer.setManaged(true);
-    }
-    */
-
-
     private static Double parsePercentage(String text) {
         if (text == null || text.isBlank()) {
             return null;
@@ -782,9 +420,6 @@ public class HelloController {
 
     private static String formatNumber(double value) {
         return new DecimalFormat("0.##", DecimalFormatSymbols.getInstance(Locale.FRENCH)).format(value);
-    }
-
-    private record AssignmentInfo(String title, String course, String dueLabel, int weightPercent) {
     }
 
     private final class AssignmentCard {
@@ -847,13 +482,6 @@ public class HelloController {
         }
 
         private void saveConfiguration() {
-            estimatedHours = estimatedTimeSlider.getValue();
-            progressPercent = (int) Math.round(progressSlider.getValue());
-            int tempsPrevu = (int) Math.round(estimatedHours * 60);
-            info.configurer(tempsPrevu, progressPercent);
-            configured = true;
-            statusLabel.setText("Configurée · " + formatNumber(estimatedHours) + " h · " + progressPercent + " % fait");
-            statusLabel.setStyle("-fx-background-color: #e6f7ed;" + "-fx-background-radius: 10px;" + "-fx-padding: 6px 9px;" + "-fx-text-fill: #27834b;" + "-fx-font-size: 11px;");
             int minutes;
             try {
                 minutes = parseEstimatedMinutes(estimatedTimeField.getText());
