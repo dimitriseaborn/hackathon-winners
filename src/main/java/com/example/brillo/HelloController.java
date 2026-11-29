@@ -318,6 +318,7 @@ public class HelloController {
         }
     }
 
+
     @FXML
     private void onOpenStatistics() throws IOException {
         Map<String, ResultatsCours.Element> resultatsCours = new HashMap<>();
