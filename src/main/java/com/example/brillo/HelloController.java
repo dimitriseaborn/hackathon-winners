@@ -32,6 +32,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import com.example.brillo.algorithme.Planificateur;
@@ -83,7 +86,9 @@ public class HelloController {
     @FXML
     private Button statisticsButton;
     @FXML
-    private Label greetingLabel;
+    private Text greetingPrefix;
+    @FXML
+    private Text greetingName;
 
     private final List<AssignmentCard> assignmentCards = new ArrayList<>();
 
@@ -123,7 +128,7 @@ public class HelloController {
 
         Tab dashboardTab = new Tab("Tableau de bord", dashboardTabContent);
         calendrier = new WeeklyCalendarView(cours, calendarWarnings, List.of(),
-                this::actualiserPlanningCalendrier);
+                this::actualiserPlanningCalendrier, this::onExportCalendar);
         Tab calendarTab = new Tab("Calendrier", calendrier);
         dashboardTab.setClosable(false);
         calendarTab.setClosable(false);
@@ -206,8 +211,10 @@ public class HelloController {
         gradeInputs.setAlignment(Pos.CENTER);
         currentGrade.setMinWidth(154.0);
         currentGrade.setPrefWidth(154.0);
+        currentGrade.setMaxWidth(Region.USE_PREF_SIZE);
         gradeInputs.setMinWidth(154.0);
         gradeInputs.setPrefWidth(154.0);
+        gradeInputs.setMaxWidth(Region.USE_PREF_SIZE);
         HBox row = new HBox(10.0, courseLabel, currentGrade, gradeInputs);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 11px;");
@@ -254,7 +261,6 @@ public class HelloController {
     }
 
 
-    @FXML
     private void onExportCalendar() {
         if (api == null) {
             showExportError("La connexion à Brio n'est pas disponible.");
@@ -285,7 +291,7 @@ public class HelloController {
             fileChooser.setInitialFileName("cours-et-evaluations.ics");
             fileChooser.getExtensionFilters().add(
                     new FileChooser.ExtensionFilter("Fichier calendrier iCalendar (*.ics)", "*.ics"));
-            File file = fileChooser.showSaveDialog(assignmentsContainer.getScene().getWindow());
+            File file = fileChooser.showSaveDialog(calendrier.getScene().getWindow());
             if (file == null) {
                 return;
             }
@@ -475,7 +481,7 @@ public class HelloController {
         private final Evaluation info;
         private final VBox root = new VBox(9);
         private final VBox editor = new VBox(10);
-        private final Label titleLabel;
+        private final Text titleLabel;
         private final TextField estimatedTimeField = new TextField("1");
         private final TextField progressPercentField = new TextField("0");
         private final Label validationMessage = new Label();
@@ -484,7 +490,8 @@ public class HelloController {
             this.info = info;
             root.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 10px;");
 
-            titleLabel = new Label(info.getNom());
+            titleLabel = new Text(info.getNom());
+            titleLabel.setFont(Font.font("Arial", FontWeight.BOLD, 16));
             updateTitleStyle();
             Label courseLabel = new Label(nomCourse + "  ·  " + info.calculerJoursRestantsFormatee(now()));
             courseLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #8994a8;");
@@ -567,10 +574,12 @@ public class HelloController {
         }
 
         private void updateTitleStyle() {
-            if (info.estConfiguree()) {
-                titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 900; -fx-text-fill: #5363d8;");
+            boolean terminee = info.estTerminee();
+            titleLabel.setStrikethrough(terminee);
+            if (info.estConfiguree() && !terminee) {
+                titleLabel.setStyle("-fx-fill: #5363d8;");
             } else {
-                titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #8994a8;");
+                titleLabel.setStyle("-fx-fill: #8994a8;");
             }
         }
 
@@ -610,8 +619,8 @@ public class HelloController {
     public void setApi(API api) {
         this.api = api;
         String userName = api == null || api.getUserInfo() == null ? null : api.getUserInfo().name();
-        greetingLabel.setText(userName == null || userName.isBlank()
-                ? "Salut !"
-                : "Salut, " + userName.trim() + " !");
+        boolean hasName = userName != null && !userName.isBlank();
+        greetingPrefix.setText(hasName ? "Salut, " : "Salut");
+        greetingName.setText(hasName ? userName.trim() : "");
     }
 }

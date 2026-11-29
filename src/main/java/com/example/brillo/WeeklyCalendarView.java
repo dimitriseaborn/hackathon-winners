@@ -86,6 +86,12 @@ public final class WeeklyCalendarView extends VBox {
     public WeeklyCalendarView(List<Cours> courses, List<String> warnings,
                               List<PeriodeDisponibilite> disponibilites,
                               Consumer<List<PeriodeDisponibilite>> availabilityListener) {
+        this(courses, warnings, disponibilites, availabilityListener, null);
+    }
+
+    WeeklyCalendarView(List<Cours> courses, List<String> warnings,
+                       List<PeriodeDisponibilite> disponibilites,
+                       Consumer<List<PeriodeDisponibilite>> availabilityListener, Runnable exportAction) {
         this.warnings = warnings == null ? List.of() : List.copyOf(warnings);
         this.availabilityListener = availabilityListener == null ? ignored -> {} : availabilityListener;
         this.disponibilites.addAll(disponibilites);
@@ -126,6 +132,11 @@ public final class WeeklyCalendarView extends VBox {
                 + " -fx-padding: 8px 10px; -fx-background-color: #f8f9fc; -fx-background-radius: 8px;");
         HBox.setHgrow(weekLabel, Priority.ALWAYS);
         HBox toolbar = new HBox(10.0, weekLabel, previousWeekButton, todayButton, nextWeekButton);
+        if (exportAction != null) {
+            Button exportButton = navigationButton("Exporter", "Exporter le calendrier au format iCalendar");
+            exportButton.setOnAction(event -> exportAction.run());
+            toolbar.getChildren().add(exportButton);
+        }
         toolbar.setAlignment(Pos.CENTER_LEFT);
         availabilityInfo.setStyle("-fx-font-size: 11px; -fx-text-fill: #718096;");
 
