@@ -152,6 +152,84 @@
 
             </VBox>
         </VBox>
+
+            <VBox fx:id="dayPlannerContainer"
+                  spacing="18.0"
+                  visible="false"
+                  managed="false">
+
+                <HBox alignment="CENTER_LEFT" spacing="12">
+
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+
+                        <Label text="Mon planning du jour"
+                               style="-fx-font-size: 19px;
+                          -fx-font-weight: bold;
+                          -fx-text-fill: #17233c;" />
+
+                        <Label fx:id="plannerDateLabel"
+                               style="-fx-font-size: 12px;
+                          -fx-text-fill: #8994a8;" />
+
+                    </VBox>
+
+                    <Button text="Modifier la configuration de ma journée"
+                            onAction="#onConfigureDay"
+                            style="-fx-background-color: #eef0ff; -fx-background-radius: 8px; -fx-padding: 10px 14px; -fx-text-fill: #5363d8; -fx-font-weight: bold; -fx-cursor: hand;" />
+
+                </HBox>
+
+                <!-- Statistiques de la journée -->
+
+                <HBox spacing="12">
+
+                    <VBox spacing="6" HBox.hgrow="ALWAYS"
+                          style="-fx-background-color: #e6f7ed;
+                     -fx-background-radius: 12px;
+                     -fx-padding: 16px;">
+
+                        <Label text="Temps planifié" />
+
+                        <Label fx:id="plannedTimeLabel"
+                               text="3 h"
+                               style="-fx-font-size: 24px;
+                          -fx-font-weight: bold;
+                          -fx-text-fill: #27834b;" />
+                    </VBox>
+
+                    <VBox spacing="6" HBox.hgrow="ALWAYS"
+                          style="-fx-background-color: #f8f9fc;
+                     -fx-background-radius: 12px;
+                     -fx-padding: 16px;">
+
+                        <Label text="Matières" />
+
+                        <Label fx:id="plannedCoursesLabel"
+                               text="2"
+                               style="-fx-font-size: 24px;
+                          -fx-font-weight: bold;
+                          -fx-text-fill: #29364d;" />
+                    </VBox>
+
+                </HBox>
+
+                <Label text="Mes objectifs de travail"
+                       style="-fx-font-size: 15px;
+                  -fx-font-weight: bold;
+                  -fx-text-fill: #17233c;" />
+
+                <!-- Liste dynamique des séances -->
+
+                <VBox fx:id="studySessionsContainer"
+                      spacing="10" />
+
+                <Label text="Votre planning est personnalisé selon vos échéances, vos objectifs et votre avancement."
+                       wrapText="true"
+                       style="-fx-font-size: 11px;
+                  -fx-text-fill: #8994a8;" />
+
+            </VBox>
+
         </VBox>
     </content>
 </ScrollPane>
