@@ -3,10 +3,12 @@ package com.example.brillo.brioAPI;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.Request;
 
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 public class AuthHandler implements AutoCloseable {
     private Playwright playwright;
@@ -26,17 +28,22 @@ public class AuthHandler implements AutoCloseable {
                             .setHeadless(false)
                             .setArgs(List.of("--app=https://identites.brioeducation.ca/auth"))
             );
-            browserContext.onRequest(request -> {
-                if (request.headerValue("Authorization") != null && !request.headerValue("Authorization").isEmpty()) {
-                    token.set(request.headerValue("Authorization"));
+            Consumer<Request> captureToken = request -> {
+                String authorization = request.headerValue("Authorization");
+                if (authorization != null && !authorization.isEmpty()) {
+                    token.set(authorization);
                 }
-            });
-            browserContext.waitForCondition(() -> !token.get().isEmpty());
-            browserContext.close();
-            System.out.println(token.get());
+            };
+            browserContext.onRequest(captureToken);
+            try {
+                browserContext.waitForCondition(() -> !token.get().isEmpty());
+            } finally {
+                browserContext.offRequest(captureToken);
+            }
         } catch (RuntimeException exception) {
             playwright.close();
             playwright = null;
+            browserContext = null;
             throw exception;
         }
     }

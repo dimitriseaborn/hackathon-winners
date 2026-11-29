@@ -17,10 +17,10 @@ public class HelloApplication extends Application {
             API api = new API(authHandler.getToken());
 
             FXMLLoader fxmlLoader = new FXMLLoader(HelloApplication.class.getResource("espace_etudiant.fxml"));
+            Scene scene = new Scene(fxmlLoader.load(), 1240, 820);
             HelloController controller = fxmlLoader.getController();
             controller.setApi(api);
 
-            Scene scene = new Scene(fxmlLoader.load(), 1240, 820);
             stage.setTitle("Study Flow");
             stage.setScene(scene);
             stage.setMinWidth(1240);
