@@ -66,7 +66,7 @@ class APIEvaluationMappingTest {
         assertEquals(LocalDateTime.parse("2026-10-24T11:50:00"), evaluation.getDateFin());
         assertEquals(evaluation.getDateFin(), evaluation.getDateEvaluation());
         assertTrue(evaluation.estConfiguree());
-        assertEquals(85, evaluation.getTempsPrevu());
+        assertEquals(255, evaluation.getTempsPrevu());
     }
 
     @Test
@@ -87,8 +87,8 @@ class APIEvaluationMappingTest {
                 .build()
                 .readValue(json, new TypeReference<>() { });
 
-        assertEquals(60, API.toEvaluation(elements.get(0)).getTempsPrevu());
-        assertEquals(104, API.toEvaluation(elements.get(1)).getTempsPrevu());
+        assertEquals(180, API.toEvaluation(elements.get(0)).getTempsPrevu());
+        assertEquals(312, API.toEvaluation(elements.get(1)).getTempsPrevu());
     }
 
     @Test
@@ -108,7 +108,7 @@ class APIEvaluationMappingTest {
         Evaluation evaluation = API.toEvaluation(element);
 
         assertTrue(evaluation.estConfiguree());
-        assertEquals(15, evaluation.getTempsPrevu());
+        assertEquals(180, evaluation.getTempsPrevu());
     }
 
     @Test

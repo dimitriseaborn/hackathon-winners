@@ -272,7 +272,7 @@ public class API implements BrioAPI {
 
     private static int defaultEstimatedMinutes(double ponderation) {
         double normalizedWeight = Math.max(0, ponderation) / 10.0;
-        return Math.max(15, (int) Math.round(60 * Math.sqrt(normalizedWeight)));
+        return Math.max(180, (int) Math.round(180 * Math.sqrt(normalizedWeight)));
     }
 
     private static EvaluationDates evaluationDates(ListeEvaluations.Element element) {
