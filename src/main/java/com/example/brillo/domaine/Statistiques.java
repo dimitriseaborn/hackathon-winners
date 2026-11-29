@@ -1,5 +1,6 @@
 package com.example.brillo.domaine;
 
+import com.example.brillo.brioAPI.dto.ResultatsCours;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -10,7 +11,6 @@ import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Objects;
 import java.util.LinkedHashMap;
-import com.example.brillo.brioAPI.dto.EvaluationsDetails;
 
 public class Statistiques {
     public record PointCourbe(LocalDate date, double toi, Double moyenneClasse) {}
@@ -18,16 +18,16 @@ public class Statistiques {
     private LocalDate dateFinSession;
     private final Map<String, List<PointCourbe>> historique = new HashMap<>();
     private final Map<String, Double> objectifs = new HashMap<>();
-    private final Map<String, EvaluationsDetails> detailsEvaluations;
+    private final Map<String, ResultatsCours.Element> resultatsCours;
 
     public Statistiques(List<Cours> cours, LocalDate dateFinSession) {
         this(cours, dateFinSession, Map.of());
     }
 
-    public Statistiques(List<Cours> cours, LocalDate dateFinSession, Map<String, EvaluationsDetails> detailsEvaluations) {
+    public Statistiques(List<Cours> cours, LocalDate dateFinSession, Map<String, ResultatsCours.Element> resultatsCours) {
         this.cours = new ArrayList<>(Objects.requireNonNull(cours));
         this.dateFinSession = Objects.requireNonNull(dateFinSession);
-        this.detailsEvaluations = new HashMap<>(Objects.requireNonNull(detailsEvaluations));
+        this.resultatsCours = new HashMap<>(Objects.requireNonNull(resultatsCours));
     }
 
     public void setCours(List<Cours> cours){
@@ -59,21 +59,12 @@ public class Statistiques {
 
 
     public double moyenneCours(String coursId){
-            Cours cours = getCours(coursId);
-            double sommePonderee = 0;
-            double poidsNotes = 0;
-            for (Evaluation evaluation : evaluationsUniques(cours)) {
-                Double note = notePubliee(evaluation.getId());
-                if (note != null) {
-                    double ponderation = evaluation.getPonderation();
-                    sommePonderee += note * ponderation;
-                    poidsNotes += ponderation;
-                }
-            }
-            if (poidsNotes == 0) {
-                return 0;
-            }
-            return sommePonderee / poidsNotes;
+        ResultatsCours.Element resultats = resultatsCours.get(coursId);
+        if (resultats == null || resultats.noteCumulee() == null || resultats.ponderationCumulee() == null
+                || resultats.ponderationCumulee().valeur() <= 0) {
+            return 0;
+        }
+        return resultats.noteCumulee().valeur() / resultats.ponderationCumulee().valeur() * 100;
     }
 
     public double moyenneTotale() {
@@ -109,6 +100,9 @@ public class Statistiques {
             double sommePonderee = 0;
             double poidsTotal = 0;
             for (Evaluation evaluation : evaluationsUniques(cours)) {
+                if (!evaluation.isSommativePonderation()) {
+                    continue;
+                }
                 double ponderation = evaluation.getPonderation();
                 poidsTotal += ponderation;
                 Double note = notePubliee(evaluation.getId());
@@ -164,11 +158,18 @@ public class Statistiques {
     }
 
     private double poidsTotal(Cours cours) {
-        return evaluationsUniques(cours).stream().mapToDouble(Evaluation::getPonderation).sum();
+        return evaluationsUniques(cours).stream()
+                .filter(Evaluation::isSommativePonderation)
+                .mapToDouble(Evaluation::getPonderation)
+                .sum();
     }
 
     private double poidsAcquis(Cours cours) {
-        return evaluationsUniques(cours).stream().filter(Evaluation::estTerminee).mapToDouble(Evaluation::getPonderation).sum();
+        return evaluationsUniques(cours).stream()
+                .filter(Evaluation::isSommativePonderation)
+                .filter(Evaluation::estTerminee)
+                .mapToDouble(Evaluation::getPonderation)
+                .sum();
     }
 
 
@@ -192,15 +193,24 @@ public class Statistiques {
     }
 
     private Double notePubliee(String evaluationId) {
-        EvaluationsDetails details = detailsEvaluations.get(evaluationId);
-        if (details == null) {
+        ResultatsCours.ResultatEvaluation result = resultatsCours.values().stream()
+                .filter(Objects::nonNull)
+                .map(ResultatsCours.Element::resultatsEvaluationsApprenantAbrege)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .filter(Objects::nonNull)
+                .filter(evaluation -> Objects.equals(evaluation.idEvaluation(), evaluationId))
+                .findFirst()
+                .orElse(null);
+        if (result == null || !result.sommativePonderation() || result.formative()
+                || result.noteCalculStatistiqueExclus()) {
             return null;
         }
-        if (details.notePourcentageAjustee() != null) {
-            return details.notePourcentageAjustee().valeur();
+        if (result.notePourcentageAjustee() != null) {
+            return result.notePourcentageAjustee().valeur();
         }
-        if (details.notePourcentage() != null) {
-            return details.notePourcentage().valeur();
+        if (result.notePourcentage() != null) {
+            return result.notePourcentage().valeur();
         }
         return null;
     }

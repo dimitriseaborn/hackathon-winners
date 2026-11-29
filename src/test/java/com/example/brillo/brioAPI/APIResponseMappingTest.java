@@ -153,4 +153,19 @@ class APIResponseMappingTest {
         assertEquals(List.of(), API.creerEvaluations(response));
         assertEquals(List.of(), API.creerEvaluations(null));
     }
+
+    @Test
+    void mapsSummativePonderationFlag() throws Exception {
+        ListeEvaluations response = jsonMapper.readValue("""
+                {"elements":[
+                  {"idEvaluation":"summative", "ponderation":{"valeur":35}, "sommativePonderation":true},
+                  {"idEvaluation":"formative", "ponderation":{"valeur":20}, "sommativePonderation":false}
+                ]}
+                """, ListeEvaluations.class);
+
+        List<Evaluation> evaluations = API.creerEvaluations(response);
+
+        assertEquals(true, evaluations.get(0).isSommativePonderation());
+        assertEquals(false, evaluations.get(1).isSommativePonderation());
+    }
 }

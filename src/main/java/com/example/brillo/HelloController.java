@@ -4,7 +4,7 @@ import com.example.brillo.brioAPI.API;
 import com.example.brillo.brioAPI.EchelleCoteConverter;
 import com.example.brillo.brioAPI.dto.EchelleCote;
 import com.example.brillo.brioAPI.dto.ListeSession;
-import com.example.brillo.brioAPI.dto.EvaluationsDetails;
+import com.example.brillo.brioAPI.dto.ResultatsCours;
 import com.example.brillo.domaine.Cours;
 import com.example.brillo.domaine.CreneauEtude;
 import com.example.brillo.domaine.Evaluation;
@@ -224,23 +224,21 @@ public class HelloController {
 
     @FXML
     private void onOpenStatistics() throws IOException {
-        Map<String, EvaluationsDetails> detailsEvaluations = new HashMap<>();
+        Map<String, ResultatsCours.Element> resultatsCours = new HashMap<>();
         for (Cours c : cours) {
-            for (Evaluation evaluation : c.getEvaluations()) {
-                try {
-                    EvaluationsDetails details = api.getEvaluationDetails(evaluation.getId());
-                    if (details != null) {
-                        detailsEvaluations.put(evaluation.getId(), details);
-                    }
-                } catch (RuntimeException exception) {
-                    System.err.println("Impossible de récupérer la note de " + evaluation.getNom() + " : " + exception.getMessage());
+            try {
+                ResultatsCours results = api.getResultatsCours(c.getId());
+                if (results != null && results.element() != null) {
+                    resultatsCours.put(c.getId(), results.element());
                 }
+            } catch (RuntimeException exception) {
+                System.err.println("Impossible de récupérer les résultats de " + c.getNom() + " : " + exception.getMessage());
             }
         }
         FXMLLoader loader = new FXMLLoader(HelloController.class.getResource("statistiques.fxml"));
         Parent root = loader.load();
         StatisticsController controller = loader.getController();
-        Statistiques statistiques = new Statistiques(cours, LocalDate.of(2026, 12, 13), detailsEvaluations);
+        Statistiques statistiques = new Statistiques(cours, LocalDate.of(2026, 12, 13), resultatsCours);
         controller.setStatistiques(statistiques);
         Stage statisticsStage = new Stage();
         statisticsStage.initOwner((Stage) statisticsButton.getScene().getWindow());

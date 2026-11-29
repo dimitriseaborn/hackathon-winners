@@ -264,7 +264,8 @@ public class API {
         double ponderation = element.ponderation() == null ? 0 : element.ponderation().valeur();
         return new Evaluation(element.idEvaluation(), element.titre(),
                 dates.start() == null ? null : dates.start().toLocalDateTime(),
-                dates.end() == null ? null : dates.end().toLocalDateTime(), ponderation);
+                dates.end() == null ? null : dates.end().toLocalDateTime(), ponderation,
+                element.sommativePonderation());
     }
 
     private static EvaluationDates evaluationDates(ListeEvaluations.Element element) {
@@ -295,12 +296,16 @@ public class API {
     }
 
 
-    public EvaluationsDetails getEvaluationDetails(String idEvaluation) {
+    public ResultatsCours getResultatsCours(String idCours) {
+        if (idCours == null || idCours.isBlank()) {
+            return null;
+        }
         return sendRequest(
                 HttpRequest.newBuilder()
                         .uri(URI.create(
-                                MessageFormat.format("https://apis.brioeducation.ca/sites/sites/-/evaluations/{0}/{1}/obtenirresultatevaluationapprenant", idEvaluation, this.userID))),
-                EvaluationsDetails.class
+                                MessageFormat.format("https://apis.brioeducation.ca/sites/sites/{0}/resultats/{1}", idCours, this.userID)))
+                        .GET(),
+                ResultatsCours.class
         );
     }
 
