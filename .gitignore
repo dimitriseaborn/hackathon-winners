@@ -41,3 +41,4 @@ build/
 chromium-data.idea/
 .idea/
 chromium-data/
+*.ics

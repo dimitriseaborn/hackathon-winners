@@ -38,7 +38,8 @@
                                     <VBox fx:id="assignmentsContainer" spacing="10.0" style="-fx-background-color: transparent;" />
                                 </content>
                             </ScrollPane>
-                            <Label style="-fx-font-size: 11px; -fx-text-fill: #8994a8;" text="Ouvrez une remise, indiquez son estimation et son avancement, puis enregistrez-la pour l'inclure au planning." wrapText="true" />
+                            <Button onAction="#onExportCalendar" style="-fx-background-color: #5363d8; -fx-background-radius: 8px; -fx-padding: 10px 14px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Exporter toutes les évaluations (.ics)" />
+            <Label style="-fx-font-size: 11px; -fx-text-fill: #8994a8;" text="Ouvrez une remise, indiquez son estimation et son avancement, puis enregistrez-la pour l'inclure au planning." wrapText="true" />
                         </VBox>
 
                         <VBox spacing="14.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;" HBox.hgrow="ALWAYS">
