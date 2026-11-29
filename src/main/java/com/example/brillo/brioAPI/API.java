@@ -38,6 +38,19 @@ public class API {
         return userInfo;
     }
 
+    public  EchelleCote getEchelleCote(String idCour) {
+        return sendRequest(HttpRequest.newBuilder()
+                .uri(URI.create(MessageFormat.format("https://apis.brioeducation.ca/sites/sites/{0}/baremesnotation:rechercher", idCour))).GET(), EchelleCote.class);
+    }
+
+    public ListeSession getSessions() {
+        return sendRequest(HttpRequest.newBuilder()
+                .uri(URI.create(MessageFormat.format("https://apis.brioeducation.ca/sites/sessions?idutilisateur={0}&idorganisation={1}", userID, ulavalID)))
+                        .GET(),
+                ListeSession.class
+        );
+    }
+
     public List<Cours> getListeCours(String session, Consumer<String> warnings) {
         ListeCours listeCours =  sendRequest(
                 HttpRequest.newBuilder()
@@ -45,61 +58,121 @@ public class API {
                                 MessageFormat.format("https://apis.brioeducation.ca/sites/sites/-/resultats?idutilisateur={0}&codesession={2}&idorganisation={1}", userID, ulavalID, session))),
                 ListeCours.class
         );
-        List<Cours> cours = listeCours.elements().stream().map(element -> new Cours(element.idSite(), element.nomSite(), element.noteCumuleePubliee() == null ? 0 : element.noteCumuleePubliee().valeur(), 0)).toList();
-        cours.forEach(cour -> cour.ajouterRemises(getListeEvaluations(cour.getId(), cour.getNom(), warnings)));
+        List<Cours> cours = creerCours(listeCours);
+        cours.stream()
+                .filter(cour -> cour.getId() != null && !cour.getId().isBlank())
+                .forEach(cour -> cour.ajouterRemises(getListeEvaluations(cour.getId(), cour.getNom(), warnings)));
         return cours;
     }
 
     public List<Evaluation> getListeEvaluations(String idCour, String nomCours, Consumer<String> warnings) {
+        if (idCour == null || idCour.isBlank()) {
+            return List.of();
+        }
+
         ListeEvaluations evaluations = sendRequest(
                 HttpRequest.newBuilder()
                         .uri(URI.create(
                                 MessageFormat.format("https://apis.brioeducation.ca/sites/sites/{0}/evaluations/?sommativesPonderation=false", idCour))),
                 ListeEvaluations.class
         );
+        if (evaluations == null || evaluations.elements() == null) {
+            return List.of();
+        }
         return mapEvaluations(evaluations.elements(), nomCours, warnings);
+    }
+
+    static List<Cours> creerCours(ListeCours listeCours) {
+        if (listeCours == null || listeCours.elements() == null) {
+            return List.of();
+        }
+
+        return listeCours.elements().stream()
+                .filter(Objects::nonNull)
+                .map(element -> new Cours(
+                        element.idSite(),
+                        element.nomSite(),
+                        element.codeCours(),
+                        element.noteCumuleePubliee() == null ? 0 : element.noteCumuleePubliee().valeur(),
+                        0))
+                .toList();
+    }
+
+    static List<Evaluation> creerEvaluations(ListeEvaluations evaluations) {
+        if (evaluations == null || evaluations.elements() == null) {
+            return List.of();
+        }
+
+        return evaluations.elements().stream()
+                .filter(Objects::nonNull)
+                .map(API::toEvaluation)
+                .toList();
     }
 
     static List<Evaluation> mapEvaluations(List<ListeEvaluations.Element> elements, String nomCours,
                                            Consumer<String> warnings) {
         List<Evaluation> evaluations = new ArrayList<>();
+        if (elements == null) {
+            return evaluations;
+        }
         for (ListeEvaluations.Element element : elements) {
+            if (element == null) {
+                continue;
+            }
             try {
+                if (evaluationDates(element).end() == null) {
+                    throw new IllegalArgumentException("L'évaluation « " + element.titre()
+                            + " » ne possède aucune date de fin.");
+                }
                 evaluations.add(toEvaluation(element));
             } catch (RuntimeException exception) {
                 String nomEvaluation = element == null || element.titre() == null ? "sans nom" : element.titre();
                 String raison = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
-                warnings.accept("Cours « " + nomCours + " », évaluation « " + nomEvaluation
-                        + " » ignorée : " + raison);
+                if (warnings != null) {
+                    warnings.accept("Cours « " + nomCours + " », évaluation « " + nomEvaluation
+                            + " » ignorée : " + raison);
+                }
             }
         }
         return evaluations;
     }
 
     static Evaluation toEvaluation(ListeEvaluations.Element element) {
+        if (element == null) {
+            throw new IllegalArgumentException("L'évaluation ne peut pas être nulle.");
+        }
+        EvaluationDates dates = evaluationDates(element);
+        double ponderation = element.ponderation() == null ? 0 : element.ponderation().valeur();
         return new Evaluation(element.idEvaluation(), element.titre(),
-                evaluationDate(element).toLocalDateTime(), element.ponderation().valeur());
+                dates.start() == null ? null : dates.start().toLocalDateTime(),
+                dates.end() == null ? null : dates.end().toLocalDateTime(), ponderation);
     }
 
-    private static OffsetDateTime evaluationDate(ListeEvaluations.Element element) {
+    private static EvaluationDates evaluationDates(ListeEvaluations.Element element) {
         ListeEvaluations.PeriodeEvaluation periode = element.periodeDisponibiliteEffective();
         if (periode != null && periode.horodateFin() != null) {
-            return periode.horodateFin();
+            return new EvaluationDates(periode.horodateDebut(), periode.horodateFin());
         }
 
         if (element.parametresEvaluationGroupe() != null) {
             for (ListeEvaluations.ParametresEvaluationGroupe groupe : element.parametresEvaluationGroupe()) {
-                if (groupe.horodateRemise() != null) {
-                    return groupe.horodateRemise();
+                if (groupe == null) {
+                    continue;
                 }
                 ListeEvaluations.PeriodeEvaluation periodeGroupe = groupe.periodeEvaluation();
                 if (periodeGroupe != null && periodeGroupe.horodateFin() != null) {
-                    return periodeGroupe.horodateFin();
+                    return new EvaluationDates(periodeGroupe.horodateDebut(), periodeGroupe.horodateFin());
+                }
+                if (groupe.horodateRemise() != null) {
+                    return new EvaluationDates(null, groupe.horodateRemise());
                 }
             }
         }
 
-        throw new IllegalArgumentException("L'évaluation « " + element.titre() + " » ne possède aucune date de fin.");
+        return new EvaluationDates(null, null);
+    }
+
+    private record EvaluationDates(OffsetDateTime start, OffsetDateTime end) {
     }
 
 

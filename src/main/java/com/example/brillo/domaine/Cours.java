@@ -8,6 +8,7 @@ public class Cours {
 
     private final String id;
     private String nom;
+    private final String codeCours;
     private double noteActuelle;
     private double noteEsperee;
     private final List<Evaluation> evaluations;
@@ -15,9 +16,15 @@ public class Cours {
     // Constructeur
     public Cours(String id, String nom, double noteActuelle,
                  double noteEsperee) {
+        this(id, nom, null, noteActuelle, noteEsperee);
+    }
+
+    public Cours(String id, String nom, String codeCours, double noteActuelle,
+                 double noteEsperee) {
 
         this.id = id;
         this.nom = nom;
+        this.codeCours = codeCours;
         setNoteActuelle(noteActuelle);
         setNoteEsperee(noteEsperee);
         this.evaluations = new ArrayList<>();
@@ -30,6 +37,10 @@ public class Cours {
 
     public String getNom() {
         return nom;
+    }
+
+    public String getCodeCours() {
+        return codeCours;
     }
 
     public double getNoteActuelle() {

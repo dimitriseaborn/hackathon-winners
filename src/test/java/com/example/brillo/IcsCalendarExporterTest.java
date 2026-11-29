@@ -31,6 +31,19 @@ class IcsCalendarExporterTest {
     }
 
     @Test
+    void exportsProvidedEvaluationStartAndEnd() {
+        Cours course = new Cours("exam", "Mathématiques", 0, 0);
+        course.ajouterRemise(new Evaluation("exam-1", "Examen intra",
+                LocalDateTime.parse("2026-12-10T09:00:00"),
+                LocalDateTime.parse("2026-12-10T11:50:00"), 20));
+
+        String calendar = IcsCalendarExporter.generate(List.of(course));
+
+        assertTrue(calendar.contains("DTSTART:20261210T090000\r\n"));
+        assertTrue(calendar.contains("DTEND:20261210T115000\r\n"));
+    }
+
+    @Test
     void escapesIcalendarTextAndFoldsLongUtf8Lines() {
         String longName = "Cours, " + "é".repeat(50) + "; final\\";
         Cours course = course("long", longName, "Examen, final", "2026-12-10T09:30:00");
