@@ -31,6 +31,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -50,14 +51,24 @@ public final class WeeklyCalendarView extends VBox {
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DATE_TIME_FORMAT =
             DateTimeFormatter.ofPattern("EEEE d MMMM yyyy HH:mm", Locale.FRENCH);
+    private static final List<CourseColor> COURSE_COLORS = List.of(
+            new CourseColor("#edf2ff", "#8ca8ef", "#dfe8ff", "#334b8a"),
+            new CourseColor("#e9f8f0", "#87c9a5", "#d7f0e2", "#286b4d"),
+            new CourseColor("#fff1e7", "#f3ad7a", "#ffe2ce", "#8a4b20"),
+            new CourseColor("#f5edff", "#b69add", "#e9ddfa", "#624583"),
+            new CourseColor("#e8f7fb", "#7fc7d6", "#d4f0f5", "#2b6571"),
+            new CourseColor("#fff6dc", "#e3c36d", "#fff0bd", "#705819"),
+            new CourseColor("#fdebf0", "#e29ab0", "#f8d7e1", "#854258"),
+            new CourseColor("#ecf5e8", "#9bc58b", "#dcebd4", "#456a3a"));
 
     private final List<CalendarEntry> entries;
     private final List<PeriodeDisponibilite> disponibilites = new ArrayList<>();
+    private final Map<String, CourseColor> courseColors = new LinkedHashMap<>();
     private Map<PeriodeDisponibilite, LibellePlanning> libellesPlanning = Map.of();
     private final Consumer<List<PeriodeDisponibilite>> availabilityListener;
     private final Label weekLabel = new Label();
     private final Label availabilityInfo = new Label(
-            "Glissez sur le calendrier pour ajouter une disponibilité; glissez sur une plage bleue pour la retirer.");
+            "Glissez sur le calendrier pour ajouter une disponibilité; glissez sur une plage disponible pour la retirer.");
     private final Label weekSummaryLabel = new Label();
     private final HBox dayHeaders = new HBox(8.0);
     private final HBox dayColumns = new HBox(8.0);
@@ -91,16 +102,20 @@ public final class WeeklyCalendarView extends VBox {
         this.disponibilites.addAll(disponibilites);
         List<CalendarEntry> calendarEntries = new ArrayList<>();
         for (Cours course : courses) {
+            String courseKey = cleCours(course);
+            String courseName = nomCours(course);
+            courseColors.computeIfAbsent(courseKey,
+                    ignored -> COURSE_COLORS.get(courseColors.size() % COURSE_COLORS.size()));
             course.getEvaluations().stream()
                     .filter(evaluation -> evaluation.getDateFin() != null)
                     .map(evaluation -> new CalendarEntry(
                             evaluation.getDateDebut(), evaluation.getDateFin(),
-                            evaluation.getNom(), course.getNom(), null, false))
+                            evaluation.getNom(), courseKey, courseName, null, false))
                     .forEach(calendarEntries::add);
             for (PlageHoraire plage : course.getPlagesHoraires()) {
                 for (PlageHoraire.Occurrence occurrence : plage.occurrences()) {
                     calendarEntries.add(new CalendarEntry(occurrence.debut(), occurrence.fin(),
-                            "Cours", course.getNom(), scheduleLocation(plage), true));
+                            "Cours", courseKey, courseName, scheduleLocation(plage), true));
                 }
             }
         }
@@ -274,29 +289,35 @@ public final class WeeklyCalendarView extends VBox {
                     : javafx.scene.paint.Color.web("#e9edf4"));
             hourLine.setMouseTransparent(true);
             column.getChildren().add(hourLine);
+
+            if (hour < HOURS_PER_DAY) {
+                Line halfHourLine = new Line(0.0, 0.0, 0.0, 0.0);
+                halfHourLine.startYProperty().bind(hourHeight.multiply(hour + 0.5));
+                halfHourLine.endYProperty().bind(hourHeight.multiply(hour + 0.5));
+                halfHourLine.endXProperty().bind(column.widthProperty());
+                halfHourLine.setStroke(Color.web("#e9edf4"));
+                halfHourLine.setStrokeWidth(1.0);
+                halfHourLine.getStrokeDashArray().setAll(2.0, 4.0);
+                halfHourLine.setMouseTransparent(true);
+                column.getChildren().add(halfHourLine);
+            }
         }
 
-        List<Label> libellesPlanifies = new ArrayList<>();
+        List<VBox> libellesPlanifies = new ArrayList<>();
         for (PeriodeDisponibilite periode : disponibilites) {
             if (periode.debut().toLocalDate().equals(date)) {
                 Rectangle selection = createAvailabilityRectangle(column, periode.debut(), periode.fin());
-                selection.setFill(Color.web("#a9d2ff", 0.62));
-                selection.setStroke(Color.web("#6aa8e8", 0.9));
+                selection.setFill(Color.TRANSPARENT);
+                selection.setStroke(Color.TRANSPARENT);
                 Tooltip.install(selection, new Tooltip("Disponible : "
                         + periode.debut().format(TIME_FORMAT) + " – " + periode.fin().format(TIME_FORMAT)));
                 column.getChildren().add(selection);
                 LibellePlanning texte = libellesPlanning.get(periode);
                 if (texte != null) {
-                    Label libelle = new Label(texte.resume());
-                    libelle.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #203f70;");
-                    libelle.setTooltip(new Tooltip(texte.detail()));
-                    libelle.setTextOverrun(OverrunStyle.CENTER_ELLIPSIS);
-                    libelle.setMinSize(0, 0);
-                    libelle.setLayoutX(6.0);
-                    libelle.layoutYProperty().bind(selection.layoutYProperty());
-                    libelle.prefHeightProperty().bind(selection.heightProperty());
-                    libelle.prefWidthProperty().bind(Bindings.max(0.0, selection.widthProperty().subtract(8.0)));
-                    libelle.setAlignment(Pos.CENTER_LEFT);
+                    VBox libelle = createPlannedWorkContent(texte);
+                    libelle.setLayoutX(8.0);
+                    libelle.layoutYProperty().bind(selection.layoutYProperty().add(5.0));
+                    libelle.prefWidthProperty().bind(Bindings.max(0.0, selection.widthProperty().subtract(16.0)));
                     libellesPlanifies.add(libelle);
                 }
             }
@@ -359,6 +380,9 @@ public final class WeeklyCalendarView extends VBox {
             preview[0].setMouseTransparent(true);
             preview[0].setFill(removing[0] ? Color.web("#ef7777", 0.2) : Color.web("#a9d2ff", 0.62));
             preview[0].setStroke(removing[0] ? Color.web("#d94f4f") : Color.web("#6aa8e8"));
+            preview[0].setStrokeWidth(2.5);
+            preview[0].setArcWidth(16.0);
+            preview[0].setArcHeight(16.0);
             column.getChildren().add(preview[0]);
             updateSelectionPreview(column, preview[0], anchorSlot[0], endSlot[0]);
             event.consume();
@@ -419,7 +443,55 @@ public final class WeeklyCalendarView extends VBox {
                 () -> Math.max(0.0, column.getWidth() - 4.0), column.widthProperty()));
         rectangle.setX(2.0);
         rectangle.setMouseTransparent(true);
+        rectangle.setArcWidth(16.0);
+        rectangle.setArcHeight(16.0);
         return rectangle;
+    }
+
+    private VBox createPlannedWorkContent(LibellePlanning planning) {
+        VBox content = new VBox(6.0);
+        content.setMouseTransparent(true);
+        content.setMinWidth(0.0);
+        content.setPadding(new Insets(2.0));
+        if (planning.cours().isEmpty()) {
+            Label emptyMessage = new Label(planning.detail());
+            emptyMessage.setWrapText(true);
+            emptyMessage.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #334b70;");
+            content.getChildren().add(emptyMessage);
+        }
+
+        for (LibelleCours cours : planning.cours()) {
+            CourseColor color = courseColors.getOrDefault(cours.cle(), COURSE_COLORS.getFirst());
+            VBox courseWork = new VBox(3.0);
+            courseWork.setMinWidth(0.0);
+            courseWork.setFillWidth(true);
+            courseWork.setPadding(new Insets(4.0, 6.0, 4.0, 6.0));
+            courseWork.setStyle("-fx-background-color: " + color.pillBackground()
+                    + "; -fx-background-radius: 9px; -fx-border-color: " + color.border()
+                    + "; -fx-border-radius: 9px; -fx-border-width: 1.5px;");
+
+            Label courseName = new Label(cours.nom());
+            courseName.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: "
+                    + color.text() + "; -fx-padding: 3px 6px; -fx-background-color: "
+                    + color.background() + "; -fx-background-radius: 999px; -fx-border-color: "
+                    + color.border() + "; -fx-border-radius: 999px; -fx-border-width: 1px;");
+            courseName.setWrapText(true);
+            courseName.setTextOverrun(OverrunStyle.CLIP);
+            courseName.setMaxWidth(Double.MAX_VALUE);
+            courseWork.getChildren().add(courseName);
+
+            for (LibelleRemise remise : cours.remises()) {
+                Label assignment = new Label(remise.nom() + " · " + remise.duree());
+                assignment.setWrapText(true);
+                assignment.setTextOverrun(OverrunStyle.CLIP);
+                assignment.setMaxWidth(Double.MAX_VALUE);
+                assignment.setStyle("-fx-font-size: 9px; -fx-text-fill: " + color.text() + ";");
+                courseWork.getChildren().add(assignment);
+            }
+            content.getChildren().add(courseWork);
+        }
+        Tooltip.install(content, new Tooltip(planning.detail()));
+        return content;
     }
 
     List<PeriodeDisponibilite> getDisponibilites() {
@@ -431,7 +503,19 @@ public final class WeeklyCalendarView extends VBox {
         showWeek(weekStart);
     }
 
-    record LibellePlanning(String resume, String detail) {}
+    record LibelleRemise(String nom, String duree) {}
+
+    record LibelleCours(String cle, String nom, List<LibelleRemise> remises) {
+        LibelleCours {
+            remises = List.copyOf(remises);
+        }
+    }
+
+    record LibellePlanning(List<LibelleCours> cours, String detail) {
+        LibellePlanning {
+            cours = List.copyOf(cours);
+        }
+    }
 
     private boolean isSelected(LocalDate date, int slot) {
         LocalDateTime time = date.atTime(START_HOUR, 0).plusMinutes(slot * 15L);
@@ -482,7 +566,7 @@ public final class WeeklyCalendarView extends VBox {
         int minutes = totalMinutes % 60;
         String available = hours + " h" + (minutes == 0 ? "" : " " + minutes + " min");
         availabilityInfo.setText(disponibilites.isEmpty()
-                ? "Glissez sur le calendrier pour ajouter une disponibilité; glissez sur une plage bleue pour la retirer."
+                ? "Glissez sur le calendrier pour ajouter une disponibilité; glissez sur une plage disponible pour la retirer."
                 : available + " disponibles");
     }
 
@@ -517,30 +601,32 @@ public final class WeeklyCalendarView extends VBox {
 
     private VBox createEventCard(CalendarSegment segment) {
         CalendarEntry entry = segment.entry();
+        CourseColor color = courseColors.getOrDefault(entry.courseKey(), COURSE_COLORS.getFirst());
         VBox card = new VBox(2.0);
         card.setPadding(new Insets(5.0));
-        card.setStyle(entry.courseMeeting()
-                ? "-fx-background-color: #e9f8f1; -fx-background-radius: 7px;"
-                + " -fx-border-color: #b8e4cd; -fx-border-radius: 7px; -fx-border-width: 1px;"
-                : "-fx-background-color: white; -fx-background-radius: 7px;"
-                + " -fx-border-color: #dce1ff; -fx-border-radius: 7px; -fx-border-width: 1px;");
+        card.setStyle("-fx-background-color: " + color.background() + "; -fx-background-radius: 8px;"
+                + " -fx-border-color: " + color.border() + "; -fx-border-radius: 8px; -fx-border-width: 1.5px;");
+
+        Label course = new Label(entry.course() == null || entry.course().isBlank()
+                ? "Cours sans nom" : entry.course());
+        course.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: " + color.text()
+                + "; -fx-padding: 3px 7px; -fx-background-color: " + color.pillBackground()
+                + "; -fx-background-radius: 999px;");
+        course.setWrapText(true);
+        course.setTextOverrun(OverrunStyle.CLIP);
+        course.setMinWidth(0.0);
+        course.setMaxWidth(Double.MAX_VALUE);
+        card.getChildren().add(course);
 
         Label title = new Label(entry.title() == null || entry.title().isBlank()
                 ? "Évaluation sans nom" : entry.title());
         title.setWrapText(true);
         title.setMaxHeight(27.0);
-        title.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #29364d;");
+        title.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #29364d;");
         card.getChildren().add(title);
 
-        if (entry.course() != null && !entry.course().isBlank()) {
-            Label course = new Label(entry.course());
-            course.setMaxWidth(Double.MAX_VALUE);
-            course.setStyle("-fx-font-size: 9px; -fx-text-fill: #718096;");
-            card.getChildren().add(course);
-        }
-
         Label time = new Label(segment.timeLabel());
-        time.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #5363d8;");
+        time.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: " + color.text() + ";");
         card.getChildren().add(time);
         Tooltip.install(card, new Tooltip(title.getText()
                 + (entry.course() == null || entry.course().isBlank() ? "" : "\n" + entry.course())
@@ -577,8 +663,30 @@ public final class WeeklyCalendarView extends VBox {
         return value.isEmpty() ? value : value.substring(0, 1).toUpperCase(Locale.FRENCH) + value.substring(1);
     }
 
-    private record CalendarEntry(LocalDateTime start, LocalDateTime end, String title, String course,
-                                 String detail, boolean courseMeeting) {
+    static String cleCours(Cours course) {
+        if (course.getId() != null && !course.getId().isBlank()) {
+            return course.getId();
+        }
+        if (course.getCodeCours() != null && !course.getCodeCours().isBlank()) {
+            return course.getCodeCours();
+        }
+        return nomCours(course);
+    }
+
+    static String nomCours(Cours course) {
+        if (course.getNom() != null && !course.getNom().isBlank()) {
+            return course.getNom().trim();
+        }
+        if (course.getCodeCours() != null && !course.getCodeCours().isBlank()) {
+            return course.getCodeCours().trim();
+        }
+        return "Cours sans nom";
+    }
+
+    private record CourseColor(String background, String border, String pillBackground, String text) {}
+
+    private record CalendarEntry(LocalDateTime start, LocalDateTime end, String title, String courseKey,
+                                 String course, String detail, boolean courseMeeting) {
         private LocalDateTime sortDate() {
             return start == null ? end : start;
         }
