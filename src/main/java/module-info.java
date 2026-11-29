@@ -10,6 +10,7 @@ module com.example.brillo {
 
     opens com.example.brillo to javafx.fxml;
     exports com.example.brillo;
+    exports com.example.brillo.domaine;
     exports com.example.brillo.brioAPI;
     opens com.example.brillo.brioAPI to javafx.fxml, com.fasterxml.jackson.databind;
     exports com.example.brillo.brioAPI.dto;
