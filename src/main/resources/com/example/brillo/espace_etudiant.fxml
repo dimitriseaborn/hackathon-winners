@@ -29,9 +29,8 @@
                             <HBox alignment="CENTER_LEFT" spacing="10.0">
                                 <VBox spacing="4.0" HBox.hgrow="ALWAYS">
                                     <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Remises à venir" />
-                                    <Label style="-fx-font-size: 12px; -fx-text-fill: #8994a8;" text="Les prochaines échéances de vos cours" />
                                 </VBox>
-                                <Label fx:id="assignmentCountLabel" style="-fx-background-color: #eef0ff; -fx-background-radius: 12px; -fx-padding: 6px 10px; -fx-text-fill: #5363d8; -fx-font-size: 12px;" text="0 configurée" />
+                                <Label fx:id="assignmentCountLabel" style="-fx-background-color: #eef0ff; -fx-background-radius: 12px; -fx-padding: 6px 10px; -fx-text-fill: #5363d8; -fx-font-size: 12px;" text="0 évaluation · 0 configurée" />
                             </HBox>
                             <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefHeight="310.0" style="-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;" VBox.vgrow="ALWAYS">
                                 <content>
@@ -116,11 +115,11 @@
                 <HBox alignment="CENTER_LEFT" spacing="14.0">
 
                     <VBox spacing="7.0" HBox.hgrow="ALWAYS">
-                        <Label text="Temps disponible (heures)" />
+                        <Label text="Temps disponible" />
 
                         <TextField fx:id="availableTimeField"
-                                   promptText="ex. 3,5"
-                                   text="3" />
+                                   promptText="ex. 4 h 30 min"
+                                   text="3 h" />
                     </VBox>
 
                     <VBox spacing="7.0" HBox.hgrow="ALWAYS">
