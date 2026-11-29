@@ -21,7 +21,7 @@ class APIResponseMappingTest {
     @Test
     void createsCoursesWhenElementsOrAttributesAreNull() throws Exception {
         ListeCours response = jsonMapper.readValue("""
-                {"elements":[null, {"idSite":null, "nomSite":null}]}
+                {"elements":[null, {"idSite":null, "nomSite":null, "codeCours":"GLO-2100"}]}
                 """, ListeCours.class);
 
         List<Cours> courses = API.creerCours(response);
@@ -29,6 +29,7 @@ class APIResponseMappingTest {
         assertEquals(1, courses.size());
         assertNull(courses.getFirst().getId());
         assertNull(courses.getFirst().getNom());
+        assertEquals("GLO-2100", courses.getFirst().getCodeCours());
     }
 
     @Test

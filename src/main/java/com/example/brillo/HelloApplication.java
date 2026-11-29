@@ -24,9 +24,9 @@ public class HelloApplication extends Application {
 
             stage.setTitle("Study Flow");
             stage.setScene(scene);
-            stage.setMinWidth(1240);
             stage.setMinHeight(820);
             stage.show();
+            controller.ajusterLargeurMinimale();
         }
     }
 }

@@ -8,7 +8,8 @@ public class Evaluation {
 
     private final String id;
     private String nom;
-    private LocalDateTime dateEvaluation;
+    private LocalDateTime dateDebut;
+    private LocalDateTime dateFin;
     private double ponderation;
     private int tempsPrevu;
     private double progression;
@@ -17,10 +18,16 @@ public class Evaluation {
     // Constructeur
     public Evaluation(String id, String nom, LocalDateTime dateEvaluation,
                       double ponderation) {
+        this(id, nom, null, dateEvaluation, ponderation);
+    }
+
+    public Evaluation(String id, String nom, LocalDateTime dateDebut,
+                      LocalDateTime dateFin, double ponderation) {
 
         this.id = id;
         this.nom = nom;
-        this.dateEvaluation = dateEvaluation;
+        this.dateDebut = dateDebut;
+        this.dateFin = dateFin;
         setPonderation(ponderation);
 
         this.tempsPrevu = 0;
@@ -38,7 +45,15 @@ public class Evaluation {
     }
 
     public LocalDateTime getDateEvaluation() {
-        return dateEvaluation;
+        return dateFin;
+    }
+
+    public LocalDateTime getDateDebut() {
+        return dateDebut;
+    }
+
+    public LocalDateTime getDateFin() {
+        return dateFin;
     }
 
     public double getPonderation() {
@@ -63,7 +78,15 @@ public class Evaluation {
     }
 
     public void setDateEvaluation(LocalDateTime dateEvaluation) {
-        this.dateEvaluation = dateEvaluation;
+        this.dateFin = dateEvaluation;
+    }
+
+    public void setDateDebut(LocalDateTime dateDebut) {
+        this.dateDebut = dateDebut;
+    }
+
+    public void setDateFin(LocalDateTime dateFin) {
+        this.dateFin = dateFin;
     }
 
     public void setPonderation(double ponderation) {
@@ -140,18 +163,18 @@ public class Evaluation {
     }
 
     public double calculerJoursRestants(LocalDateTime dateReference) {
-        if (dateReference == null || dateEvaluation == null) {
+        if (dateReference == null || dateFin == null) {
             return 0;
         }
 
         long minutesRestantes = Duration.between(
-                dateReference, dateEvaluation).toMinutes();
+                dateReference, dateFin).toMinutes();
 
         return Math.max(0, minutesRestantes / 1440.0);
     }
 
     public String calculerJoursRestantsFormatee(LocalDateTime dateReference) {
-        if (dateReference == null || dateEvaluation == null) {
+        if (dateReference == null || dateFin == null) {
             return "Date inconnue";
         }
 
@@ -173,7 +196,7 @@ public class Evaluation {
 
     public boolean estEnRetard() {
         return !estTerminee() &&
-                LocalDateTime.now().isAfter(dateEvaluation);
+                LocalDateTime.now().isAfter(dateFin);
     }
 
 

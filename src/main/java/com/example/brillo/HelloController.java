@@ -1,12 +1,15 @@
 package com.example.brillo;
 
 import com.example.brillo.brioAPI.API;
+import com.example.brillo.brioAPI.EchelleCoteConverter;
+import com.example.brillo.brioAPI.dto.EchelleCote;
 import com.example.brillo.brioAPI.dto.ListeSession;
 import com.example.brillo.domaine.Cours;
 import com.example.brillo.domaine.Evaluation;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Alert;
@@ -15,11 +18,15 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -38,7 +45,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.example.brillo.domaine.PreferencesUtilisateur;
 
@@ -53,6 +59,7 @@ import static java.time.LocalDateTime.now;
 public class HelloController {
 
     private API api;
+    private static final String SESSION_COURANTE = "A26";
     private static final List<AssignmentInfo> SAMPLE_ASSIGNMENTS = List.of(
             new AssignmentInfo("Révision du chapitre 6", "Mathématiques", "Aujourd'hui", 20),
             new AssignmentInfo("Compte rendu de laboratoire", "Biologie", "Demain", 25),
@@ -72,25 +79,9 @@ public class HelloController {
     @FXML
     private Label assignmentCountLabel;
     @FXML
-    private TextField mathPercentageGoal;
+    private VBox courseGoalsContainer;
     @FXML
-    private TextField mathLetterGoal;
-    @FXML
-    private TextField biologyPercentageGoal;
-    @FXML
-    private TextField biologyLetterGoal;
-    @FXML
-    private TextField historyPercentageGoal;
-    @FXML
-    private TextField historyLetterGoal;
-    @FXML
-    private TextField frenchPercentageGoal;
-    @FXML
-    private TextField frenchLetterGoal;
-    @FXML
-    private TextField englishPercentageGoal;
-    @FXML
-    private TextField englishLetterGoal;
+    private VBox dashboardContent;
     @FXML
     private TextArea plannerResultArea;
     @FXML
@@ -118,19 +109,10 @@ public class HelloController {
 
     private final List<AssignmentCard> assignmentCards = new ArrayList<>();
 
-    @FXML
-    private void initialize() {
-        linkGradeInputs(mathPercentageGoal, mathLetterGoal);
-        linkGradeInputs(biologyPercentageGoal, biologyLetterGoal);
-        linkGradeInputs(historyPercentageGoal, historyLetterGoal);
-        linkGradeInputs(frenchPercentageGoal, frenchLetterGoal);
-        linkGradeInputs(englishPercentageGoal, englishLetterGoal);
-
-    }
-
     public void init_controlleur() {
 
-        cours = api.getListeCours("A26", s -> {});
+        cours = api.getListeCours(SESSION_COURANTE, s -> {});
+        populateCourseGoals();
 
         assignmentCards.clear();
 
@@ -153,6 +135,97 @@ public class HelloController {
         assignmentsContainer.getChildren().setAll(
                 assignmentCards.stream().map(card -> card.root).toList());
         updateAssignmentCount();
+        installNavigationTabs();
+    }
+
+    private void installNavigationTabs() {
+        Node header = dashboardContent.getChildren().get(0);
+        List<Node> dashboardSections = new ArrayList<>(
+                dashboardContent.getChildren().subList(1, dashboardContent.getChildren().size()));
+        dashboardContent.getChildren().clear();
+
+        VBox dashboardTabContent = new VBox(24.0);
+        dashboardTabContent.getChildren().setAll(dashboardSections);
+
+        Tab dashboardTab = new Tab("Tableau de bord", dashboardTabContent);
+        Tab calendarTab = new Tab("Calendrier", new WeeklyCalendarView(cours));
+        dashboardTab.setClosable(false);
+        calendarTab.setClosable(false);
+
+        TabPane tabs = new TabPane(dashboardTab, calendarTab);
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        tabs.setPrefHeight(680.0);
+        tabs.setMinHeight(560.0);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
+        dashboardContent.getChildren().setAll(header, tabs);
+    }
+
+    private void populateCourseGoals() {
+        courseGoalsContainer.getChildren().clear();
+        for (Cours course : cours) {
+            EchelleCote echelle = null;
+            if (course.getId() != null && !course.getId().isBlank()) {
+                try {
+                    echelle = api.getEchelleCote(course.getId());
+                } catch (RuntimeException ignored) {
+                    // Les objectifs en pourcentage restent utilisables si le barème est indisponible.
+                }
+            }
+            courseGoalsContainer.getChildren().add(createCourseGoalRow(course, echelle));
+        }
+
+        if (cours.isEmpty()) {
+            courseGoalsContainer.getChildren().add(new Label(
+                    "Aucun cours trouvé pour la session " + SESSION_COURANTE + "."));
+        }
+        ajusterLargeurMinimale();
+    }
+
+    private HBox createCourseGoalRow(Cours course, EchelleCote echelle) {
+        Label courseLabel = new Label(nomCoursSimplifie(course));
+        courseLabel.setMinWidth(Region.USE_PREF_SIZE);
+        if (course.getNom() != null && !course.getNom().isBlank()) {
+            courseLabel.setTooltip(new Tooltip(course.getNom()));
+        }
+        courseLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #29364d;");
+
+        TextField percentageGoal = new TextField("85");
+        percentageGoal.setPrefWidth(70.0);
+        TextField letterGoal = new TextField();
+        letterGoal.setPrefWidth(58.0);
+        String initialCote = EchelleCoteConverter.cotePourcentage(echelle, course.getCodeCours(), 85);
+        if (initialCote != null) {
+            letterGoal.setText(initialCote);
+        }
+        String champStyle = "-fx-background-radius: 8px; -fx-border-radius: 8px; "
+                + "-fx-border-color: #e5e9f1; -fx-background-color: white;";
+        percentageGoal.setStyle(champStyle);
+        letterGoal.setStyle(champStyle);
+        linkGradeInputs(percentageGoal, letterGoal, echelle, course.getCodeCours());
+
+        HBox gradeInputs = new HBox(8.0, percentageGoal, letterGoal);
+        HBox row = new HBox(10.0, courseLabel, gradeInputs);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 11px;");
+        HBox.setHgrow(courseLabel, Priority.ALWAYS);
+        return row;
+    }
+
+    private static String nomCoursSimplifie(Cours course) {
+        if (course.getCodeCours() != null && !course.getCodeCours().isBlank()) {
+            return course.getCodeCours().trim();
+        }
+        if (course.getNom() != null && !course.getNom().isBlank()) {
+            return course.getNom().trim();
+        }
+        return "Cours sans nom";
+    }
+
+    public void ajusterLargeurMinimale() {
+        if (dashboardContent.getScene() != null) {
+            Stage stage = (Stage) dashboardContent.getScene().getWindow();
+            WindowSizing.ajusterLargeurMinimale(stage, dashboardContent);
+        }
     }
 
     @FXML
@@ -161,10 +234,11 @@ public class HelloController {
         Stage statisticsStage = new Stage();
         statisticsStage.initOwner((Stage) statisticsButton.getScene().getWindow());
         statisticsStage.setTitle("Study Flow · Mes statistiques");
-        statisticsStage.setScene(new Scene(loader.load(), 1240, 900));
-        statisticsStage.setMinWidth(1240);
+        Scene scene = new Scene(loader.load(), 1240, 900);
+        statisticsStage.setScene(scene);
         statisticsStage.setMinHeight(820);
         statisticsStage.show();
+        WindowSizing.ajusterLargeurMinimale(statisticsStage, (Region) scene.getRoot());
     }
 
     @FXML
@@ -312,29 +386,31 @@ public class HelloController {
         alert.showAndWait();
     }
 
-    private void linkGradeInputs(TextField percentageField, TextField letterField) {
-        AtomicBoolean syncing = new AtomicBoolean();
+    private void linkGradeInputs(TextField percentageField, TextField letterField, EchelleCote echelle,
+                                 String codeCours) {
+        boolean[] syncing = {false};
         percentageField.textProperty().addListener((observable, oldValue, newValue) -> {
-            if (syncing.get()) {
+            if (syncing[0]) {
                 return;
             }
             Double percentage = parsePercentage(newValue);
-            if (percentage != null) {
-                syncing.set(true);
-                letterField.setText(letterForPercentage(percentage));
-                syncing.set(false);
-            }
+            String cote = percentage == null ? null
+                    : EchelleCoteConverter.cotePourcentage(echelle, codeCours, percentage);
+            syncing[0] = true;
+            letterField.setText(cote == null ? "" : cote);
+            syncing[0] = false;
         });
         letterField.textProperty().addListener((observable, oldValue, newValue) -> {
-            if (syncing.get()) {
+            if (syncing[0]) {
                 return;
             }
-            Integer percentage = percentageForLetter(newValue);
+            Double percentage = EchelleCoteConverter.pourcentageMinimalPourCote(echelle, codeCours, newValue);
             if (percentage != null) {
-                syncing.set(true);
-                percentageField.setText(Integer.toString(percentage));
-                letterField.setText(letterForPercentage(percentage));
-                syncing.set(false);
+                syncing[0] = true;
+                percentageField.setText(formatNumber(percentage));
+                String cote = EchelleCoteConverter.cotePourcentage(echelle, codeCours, percentage);
+                letterField.setText(cote == null ? "" : cote);
+                syncing[0] = false;
             }
         });
     }
@@ -549,37 +625,6 @@ public class HelloController {
         } catch (NumberFormatException ignored) {
             return null;
         }
-    }
-
-    private static Integer percentageForLetter(String text) {
-        if (text == null) {
-            return null;
-        }
-        return switch (text.trim().toUpperCase(Locale.ROOT)) {
-            case "A" -> 90;
-            case "B" -> 80;
-            case "C" -> 70;
-            case "D" -> 60;
-            case "F" -> 50;
-            default -> null;
-        };
-    }
-
-    private static String letterForPercentage(double percentage) {
-        //todo aller chercher la conversion pour ce cours dans API
-        if (percentage >= 90) {
-            return "A";
-        }
-        if (percentage >= 80) {
-            return "B";
-        }
-        if (percentage >= 70) {
-            return "C";
-        }
-        if (percentage >= 60) {
-            return "D";
-        }
-        return "F";
     }
 
     private static String formatNumber(double value) {

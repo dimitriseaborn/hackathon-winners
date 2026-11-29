@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class APIEvaluationMappingTest {
@@ -37,6 +38,60 @@ class APIEvaluationMappingTest {
         Evaluation evaluation = API.toEvaluation(element);
 
         assertEquals(LocalDateTime.parse("2026-09-22T15:00:00"), evaluation.getDateEvaluation());
+        assertNull(evaluation.getDateDebut());
+    }
+
+    @Test
+    void mapsStartAndEndOfEffectiveEvaluationPeriod() throws Exception {
+        String json = """
+                {
+                  "idEvaluation": "exam",
+                  "titre": "Examen intra",
+                  "ponderation": {"valeur": 20.0},
+                  "periodeDisponibiliteEffective": {
+                    "horodateDebut": "2026-10-24T09:00:00-04:00",
+                    "horodateFin": "2026-10-24T11:50:00-04:00"
+                  }
+                }
+                """;
+        ListeEvaluations.Element element = JsonMapper.builder()
+                .findAndAddModules()
+                .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+                .build()
+                .readValue(json, ListeEvaluations.Element.class);
+
+        Evaluation evaluation = API.toEvaluation(element);
+
+        assertEquals(LocalDateTime.parse("2026-10-24T09:00:00"), evaluation.getDateDebut());
+        assertEquals(LocalDateTime.parse("2026-10-24T11:50:00"), evaluation.getDateFin());
+        assertEquals(evaluation.getDateFin(), evaluation.getDateEvaluation());
+    }
+
+    @Test
+    void mapsStartAndEndOfGroupEvaluationPeriod() throws Exception {
+        String json = """
+                {
+                  "idEvaluation": "exam",
+                  "titre": "Examen intra",
+                  "ponderation": {"valeur": 20.0},
+                  "parametresEvaluationGroupe": [{
+                    "periodeEvaluation": {
+                      "horodateDebut": "2026-10-24T09:00:00-04:00",
+                      "horodateFin": "2026-10-24T11:50:00-04:00"
+                    }
+                  }]
+                }
+                """;
+        ListeEvaluations.Element element = JsonMapper.builder()
+                .findAndAddModules()
+                .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+                .build()
+                .readValue(json, ListeEvaluations.Element.class);
+
+        Evaluation evaluation = API.toEvaluation(element);
+
+        assertEquals(LocalDateTime.parse("2026-10-24T09:00:00"), evaluation.getDateDebut());
+        assertEquals(LocalDateTime.parse("2026-10-24T11:50:00"), evaluation.getDateFin());
     }
 
     @Test
