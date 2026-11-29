@@ -60,11 +60,7 @@ public class Statistiques {
 
     public double moyenneCours(String coursId){
         ResultatsCours.Element resultats = resultatsCours.get(coursId);
-        if (resultats == null || resultats.noteCumulee() == null || resultats.ponderationCumulee() == null
-                || resultats.ponderationCumulee().valeur() <= 0) {
-            return 0;
-        }
-        return resultats.noteCumulee().valeur() / resultats.ponderationCumulee().valeur() * 100;
+        return resultats == null ? 0 : resultats.moyenneEnPourcentage();
     }
 
     public double moyenneTotale() {

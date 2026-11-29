@@ -143,6 +143,7 @@ public class HelloController {
     private void populateCourseGoals() {
         courseGoalsContainer.getChildren().clear();
         for (Cours course : cours) {
+            updateCurrentCourseGrade(course);
             EchelleCote echelle = null;
             if (course.getId() != null && !course.getId().isBlank()) {
                 try {
@@ -159,6 +160,19 @@ public class HelloController {
                     "Aucun cours trouvé pour la session " + SESSION_COURANTE + "."));
         }
         ajusterLargeurMinimale();
+    }
+
+    private void updateCurrentCourseGrade(Cours course) {
+        try {
+            ResultatsCours results = api.getResultatsCours(course.getId());
+            course.setNoteActuelle(results == null || results.element() == null
+                    ? 0
+                    : results.element().moyenneEnPourcentage());
+        } catch (RuntimeException exception) {
+            course.setNoteActuelle(0);
+            System.err.println("Impossible de récupérer les résultats de " + course.getNom()
+                    + " : " + exception.getMessage());
+        }
     }
 
     private HBox createCourseGoalRow(Cours course, EchelleCote echelle) {
