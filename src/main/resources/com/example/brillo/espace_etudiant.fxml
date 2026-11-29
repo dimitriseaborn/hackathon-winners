@@ -13,9 +13,7 @@
 
     <HBox alignment="CENTER_LEFT" spacing="16.0">
         <VBox spacing="5.0" HBox.hgrow="ALWAYS">
-            <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #5263d9;" text="STUDY FLOW  /  TABLEAU DE BORD" />
-            <Label fx:id="greetingLabel" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Bonjour 👋" />
-            <Label style="-fx-font-size: 14px; -fx-text-fill: #718096;" text="Organisez votre journée selon vos objectifs." />
+            <Label style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Bonjour, Alex 👋" />
         </VBox>
         <Label style="-fx-background-color: white; -fx-background-radius: 18px; -fx-padding: 10px 16px; -fx-text-fill: #53627a; -fx-font-size: 13px;" text="Mon espace étudiant" />
         <Button fx:id="statisticsButton" onAction="#onOpenStatistics" style="-fx-background-color: #5363d8; -fx-background-radius: 10px; -fx-padding: 10px 15px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Mes statistiques" />
