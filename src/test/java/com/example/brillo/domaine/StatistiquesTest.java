@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -47,5 +48,20 @@ class StatistiquesTest {
                 Map.of("course-1", results));
 
         assertEquals(0, statistiques.moyenneCours("course-1"), 0.001);
+    }
+
+    @Test
+    void simulationUsesAdjustedGradeFromCourseResults() {
+        ResultatsCours.Element results = new ResultatsCours.Element(
+                "user-1", 1, 1, new ResultatsCours.ValeurNote(32), new ResultatsCours.ValeurNote(40),
+                List.of(new ResultatsCours.ResultatEvaluation("eval-1", new ResultatsCours.ValeurNote(32),
+                        true, false, new ResultatsCours.ValeurNote(80), new ResultatsCours.ValeurNote(85),
+                        new ResultatsCours.ValeurNote(40), false)));
+        Cours cours = new Cours("course-1", "Algorithmes", 80, 0);
+        cours.ajouterRemise(new Evaluation("eval-1", "Quiz", LocalDateTime.now(), 40));
+        cours.ajouterRemise(new Evaluation("eval-2", "Examen", LocalDateTime.now(), 60));
+        Statistiques statistiques = new Statistiques(List.of(cours), LocalDate.now(), Map.of("course-1", results));
+
+        assertEquals(79, statistiques.simuler("course-1", Map.of("eval-2", 75.0)), 0.001);
     }
 }
