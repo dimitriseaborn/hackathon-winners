@@ -22,6 +22,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
+import com.example.brillo.domaine.PreferencesUtilisateur;
+import java.time.LocalDate;
 
 public class HelloController {
 
@@ -33,6 +35,7 @@ public class HelloController {
             new AssignmentInfo("Exercices de grammaire", "Français", "Dans 3 jours", 10),
             new AssignmentInfo("Préparer la présentation", "Anglais", "Dans 5 jours", 30)
     );
+    private PreferencesUtilisateur preferences;
 
     @FXML
     private VBox assignmentsContainer;
@@ -62,6 +65,16 @@ public class HelloController {
     private TextArea plannerResultArea;
     @FXML
     private Button statisticsButton;
+    @FXML
+    private Button configureDayButton;
+    @FXML
+    private VBox dayConfigurationContainer;
+    @FXML
+    private TextField availableTimeField;
+    @FXML
+    private TextField courseCountField;
+    @FXML
+    private VBox plannerResultContainer;
 
     private final List<AssignmentCard> assignmentCards = new ArrayList<>();
 
@@ -94,8 +107,48 @@ public class HelloController {
     }
 
     @FXML
+    private void onConfigureDay() {
+
+        configureDayButton.setVisible(false);
+        configureDayButton.setManaged(false);
+
+        dayConfigurationContainer.setVisible(true);
+        dayConfigurationContainer.setManaged(true);
+    }
+
+    @FXML
     private void onCreatePlan() {
-        plannerResultArea.setText("L'interface est prête. Le calcul automatique du planning sera ajouté dans une prochaine étape.");
+
+        try {
+            double heures = Double.parseDouble(
+                    availableTimeField.getText().replace(',', '.'));
+
+            int nombreMatieres = Integer.parseInt(
+                    courseCountField.getText());
+
+            if (!Double.isFinite(heures) || heures < 0 || heures > 24) {
+                throw new IllegalArgumentException(
+                        "Le temps disponible doit être compris entre 0 et 24 heures.");
+            }
+
+            int minutes = (int) Math.round(heures * 60);
+
+            preferences = new PreferencesUtilisateur(nombreMatieres);
+
+            preferences.setTempsDisponible(
+                    LocalDate.now().getDayOfWeek(),
+                    minutes);
+
+            System.out.println("Temps disponible : " + minutes);
+            System.out.println("Nombre maximal de cours : "
+                    + preferences.getNombreMaxMatieres());
+
+        } catch (IllegalArgumentException e) {
+            plannerResultArea.setText("Configuration invalide : " + e.getMessage());
+
+            plannerResultContainer.setVisible(true);
+            plannerResultContainer.setManaged(true);
+        }
     }
 
     private void linkGradeInputs(TextField percentageField, TextField letterField) {
