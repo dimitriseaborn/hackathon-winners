@@ -71,13 +71,17 @@ public class HelloController {
             new AssignmentInfo("Exercices de grammaire", "Français", "Dans 3 jours", 10),
             new AssignmentInfo("Préparer la présentation", "Anglais", "Dans 5 jours", 30)
     );
+    /*
     private PreferencesUtilisateur preferences;
+    */
     private List<Cours> cours = new ArrayList<>();
 
+    /* Code de planification quotidienne conservé en commentaire.
     private final Planificateur planificateur =
             new Planificateur();
 
     private Planning planning;
+    */
     @FXML
     private VBox assignmentsContainer;
     @FXML
@@ -88,10 +92,13 @@ public class HelloController {
     private VBox dashboardContent;
     @FXML
     private ScrollPane mainScrollPane;
+    /*
     @FXML
     private TextArea plannerResultArea;
+    */
     @FXML
     private Button statisticsButton;
+    /*
     @FXML
     private Button configureDayButton;
     @FXML
@@ -114,6 +121,7 @@ public class HelloController {
     private Label availableTimeLabel;
     @FXML
     private Label plannedCoursesLabel;
+    */
     @FXML
     private Label greetingLabel;
 
@@ -250,6 +258,7 @@ public class HelloController {
         WindowSizing.ajusterLargeurMinimale(statisticsStage, (Region) scene.getRoot());
     }
 
+    /*
     @FXML
     private void onConfigureDay() {
         configureDayButton.setVisible(false);
@@ -369,6 +378,7 @@ public class HelloController {
         };
         scrollTimer.start();
     }
+    */
 
     @FXML
     private void onExportCalendar() {
@@ -501,6 +511,7 @@ public class HelloController {
     }
 
 
+    /*
     private HBox createStudySessionCard(
             String cours,
             String evaluation,
@@ -690,6 +701,7 @@ public class HelloController {
         dayPlannerContainer.setVisible(true);
         dayPlannerContainer.setManaged(true);
     }
+    */
 
 
     private static Double parsePercentage(String text) {
