@@ -163,7 +163,8 @@ public class HelloController {
         }
         Label courseLabel = new Label(nomCours == null || nomCours.isBlank() ? "Cours sans nom" : nomCours.trim());
         courseLabel.setMinWidth(Region.USE_PREF_SIZE);
-        courseLabel.setAlignment(Pos.CENTER);
+        courseLabel.setMaxWidth(Double.MAX_VALUE);
+        courseLabel.setAlignment(Pos.CENTER_LEFT);
         if (course.getNom() != null && !course.getNom().isBlank()) {
             courseLabel.setTooltip(new Tooltip(course.getNom()));
         }
@@ -181,14 +182,33 @@ public class HelloController {
         if (initialCote != null) {
             letterGoal.setText(initialCote);
         }
+        String coteActuelle = EchelleCoteConverter.cotePourcentage(
+                echelle, course.getCodeCours(), course.getNoteActuelle());
+        Label currentPercentage = new Label(formatNumber(course.getNoteActuelle()) + " %");
+        currentPercentage.setPrefWidth(70.0);
+        currentPercentage.setAlignment(Pos.CENTER);
+        Label currentLetter = new Label(coteActuelle == null ? "—" : coteActuelle);
+        currentLetter.setPrefWidth(58.0);
+        currentLetter.setAlignment(Pos.CENTER);
+        String currentGradeStyle = "-fx-background-color: #f1edf7; -fx-background-radius: 8px; "
+                + "-fx-text-fill: #655078; -fx-font-weight: bold;";
+        currentPercentage.setStyle(currentGradeStyle);
+        currentLetter.setStyle(currentGradeStyle);
         String champStyle = "-fx-background-radius: 8px; -fx-border-radius: 8px; "
                 + "-fx-border-color: #e5e9f1; -fx-background-color: white;";
         percentageGoal.setStyle(champStyle);
         letterGoal.setStyle(champStyle);
         linkGradeInputs(percentageGoal, letterGoal, echelle, course);
 
+        HBox currentGrade = new HBox(8.0, currentPercentage, currentLetter);
+        currentGrade.setAlignment(Pos.CENTER);
         HBox gradeInputs = new HBox(8.0, percentageGoal, letterGoal);
-        HBox row = new HBox(10.0, courseLabel, gradeInputs);
+        gradeInputs.setAlignment(Pos.CENTER);
+        currentGrade.setMinWidth(154.0);
+        currentGrade.setPrefWidth(154.0);
+        gradeInputs.setMinWidth(154.0);
+        gradeInputs.setPrefWidth(154.0);
+        HBox row = new HBox(10.0, courseLabel, currentGrade, gradeInputs);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 11px;");
         HBox.setHgrow(courseLabel, Priority.ALWAYS);
@@ -547,8 +567,11 @@ public class HelloController {
         }
 
         private void updateTitleStyle() {
-            String couleur = info.estConfiguree() ? "#d94680" : "#8994a8";
-            titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + couleur + ";");
+            if (info.estConfiguree()) {
+                titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 900; -fx-text-fill: #5363d8;");
+            } else {
+                titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #8994a8;");
+            }
         }
 
         private void setEditorVisible(boolean visible) {
@@ -586,6 +609,9 @@ public class HelloController {
 
     public void setApi(API api) {
         this.api = api;
-        greetingLabel.setText("Bonjour, " + api.getUserInfo().name() + " 👋");
+        String userName = api == null || api.getUserInfo() == null ? null : api.getUserInfo().name();
+        greetingLabel.setText(userName == null || userName.isBlank()
+                ? "Salut !"
+                : "Salut, " + userName.trim() + " !");
     }
 }
