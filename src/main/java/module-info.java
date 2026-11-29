@@ -6,6 +6,8 @@ module com.example.brillo {
     requires javafx.fxml;
     requires playwright;
     requires java.net.http;
+    requires java.desktop;
+    requires java.logging;
 
 
     opens com.example.brillo to javafx.fxml;

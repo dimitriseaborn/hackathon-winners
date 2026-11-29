@@ -8,6 +8,7 @@ import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
@@ -26,6 +27,9 @@ import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.paint.Color;
 
+import java.awt.Desktop;
+import java.io.IOException;
+import java.net.URI;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -37,9 +41,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public final class WeeklyCalendarView extends VBox {
+    private static final Logger LOGGER = Logger.getLogger(WeeklyCalendarView.class.getName());
     private static final int START_HOUR = 8;
     private static final int END_HOUR = 22;
     private static final int HOURS_PER_DAY = END_HOUR - START_HOUR;
@@ -121,12 +129,14 @@ public final class WeeklyCalendarView extends VBox {
                     .filter(evaluation -> evaluation.getDateFin() != null)
                     .map(evaluation -> new CalendarEntry(
                             evaluation.getDateDebut(), evaluation.getDateFin(),
-                            evaluation.getNom(), courseKey, courseName, null, false))
+                            evaluation.getNom(), courseKey, courseName, null, false,
+                            evaluationLink(course.getId(), evaluation.getId())))
                     .forEach(calendarEntries::add);
             for (PlageHoraire plage : course.getPlagesHoraires()) {
                 for (PlageHoraire.Occurrence occurrence : plage.occurrences()) {
                     calendarEntries.add(new CalendarEntry(occurrence.debut(), occurrence.fin(),
-                            "Cours", courseKey, courseName, scheduleLocation(plage), true));
+                            "Cours", courseKey, courseName, scheduleLocation(plage), true,
+                            courseLink(course.getId())));
                 }
             }
         }
@@ -363,7 +373,22 @@ public final class WeeklyCalendarView extends VBox {
         for (PositionedEntry positioned : positionedEntries) {
             CalendarSegment segment = positioned.segment();
             VBox card = createEventCard(segment);
-            card.setMouseTransparent(true);
+            URI link = segment.entry().link();
+            card.setMouseTransparent(link == null);
+            if (link != null) {
+                card.setCursor(Cursor.HAND);
+                card.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+                    if (event.getButton() == MouseButton.PRIMARY) {
+                        event.consume();
+                    }
+                });
+                card.setOnMouseClicked(event -> {
+                    if (event.getButton() == MouseButton.PRIMARY) {
+                        event.consume();
+                        openInBrowser(link);
+                    }
+                });
+            }
             card.layoutXProperty().bind(column.widthProperty()
                     .multiply((double) positioned.lane() / positioned.laneCount()).add(4.0));
             card.prefWidthProperty().bind(column.widthProperty().divide(positioned.laneCount()).subtract(8.0));
@@ -817,10 +842,53 @@ public final class WeeklyCalendarView extends VBox {
         return "Cours sans nom";
     }
 
+    static URI courseLink(String siteId) {
+        if (siteId == null || siteId.isBlank()) {
+            return null;
+        }
+        return URI.create("https://www.brioeducation.ca/sites/" + siteId + "/modules/");
+    }
+
+    static URI evaluationLink(String siteId, String examId) {
+        if (siteId == null || siteId.isBlank() || examId == null || examId.isBlank()) {
+            return null;
+        }
+        return URI.create("https://www.brioeducation.ca/sites/" + siteId
+                + "/evaluations/" + examId + "/a-propos");
+    }
+
+    private static void openInBrowser(URI link) {
+        openInBrowserAsync(link, WeeklyCalendarView::browseInDefaultBrowser)
+                .exceptionally(exception -> {
+                    LOGGER.log(Level.WARNING, "Unable to open Brio link in the default browser: " + link,
+                            exception);
+                    return null;
+                });
+    }
+
+    static CompletableFuture<Void> openInBrowserAsync(URI link, Consumer<URI> browserOpener) {
+        return CompletableFuture.runAsync(() -> browserOpener.accept(link));
+    }
+
+    private static void browseInDefaultBrowser(URI link) {
+        if (!Desktop.isDesktopSupported()) {
+            return;
+        }
+        Desktop desktop = Desktop.getDesktop();
+        if (!desktop.isSupported(Desktop.Action.BROWSE)) {
+            return;
+        }
+        try {
+            desktop.browse(link);
+        } catch (IOException | UnsupportedOperationException exception) {
+            LOGGER.log(Level.WARNING, "Unable to open Brio link in the default browser: " + link, exception);
+        }
+    }
+
     private record CourseColor(String background, String border, String pillBackground, String text) {}
 
     private record CalendarEntry(LocalDateTime start, LocalDateTime end, String title, String courseKey,
-                                 String course, String detail, boolean courseMeeting) {
+                                 String course, String detail, boolean courseMeeting, URI link) {
         private LocalDateTime sortDate() {
             return start == null ? end : start;
         }

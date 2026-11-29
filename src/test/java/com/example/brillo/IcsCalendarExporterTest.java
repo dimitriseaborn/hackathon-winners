@@ -1,8 +1,10 @@
 package com.example.brillo;
 
 import com.example.brillo.domaine.Cours;
+import com.example.brillo.domaine.CreneauEtude;
 import com.example.brillo.domaine.Evaluation;
 import com.example.brillo.domaine.PlageHoraire;
+import com.example.brillo.domaine.SeanceEtude;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -11,11 +13,55 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class IcsCalendarExporterTest {
+    @Test
+    void mergesAdjacentStudySessionsForTheSameCourse() {
+        Cours course = new Cours("math", "Mathématiques", 0, 0);
+        Evaluation midterm = new Evaluation("midterm", "Examen intra",
+                LocalDateTime.parse("2026-12-10T09:30:00"), 20);
+        Evaluation finalExam = new Evaluation("final", "Examen final",
+                LocalDateTime.parse("2026-12-11T09:30:00"), 20);
+        course.ajouterRemises(List.of(midterm, finalExam));
+        CreneauEtude firstSlot = new CreneauEtude(
+                LocalDateTime.parse("2026-12-08T14:00:00"),
+                LocalDateTime.parse("2026-12-08T14:15:00"));
+        CreneauEtude secondSlot = new CreneauEtude(firstSlot.fin(), firstSlot.fin().plusMinutes(15));
+        Map<CreneauEtude, List<SeanceEtude>> studySessions = Map.of(
+                firstSlot, List.of(new SeanceEtude(course, midterm, firstSlot.debut().toLocalDate(), 15)),
+                secondSlot, List.of(new SeanceEtude(course, finalExam, secondSlot.debut().toLocalDate(), 15)));
+
+        String calendar = IcsCalendarExporter.generate(List.of(course), studySessions);
+
+        assertEquals(1, occurrences(calendar, "SUMMARY:Étude - Mathématiques"));
+        assertTrue(calendar.contains("DTSTART:20261208T140000\r\n"));
+        assertTrue(calendar.contains("DTEND:20261208T143000\r\n"));
+        assertTrue(calendar.contains("SUMMARY:Étude - Mathématiques - Examen intra\\, Examen final\r\n"));
+        assertTrue(calendar.contains("DESCRIPTION:Séance d’étude suggérée : 30 min\r\n"));
+    }
+
+    @Test
+    void exportsSuggestedStudySessionsAtTheirPlannedTimes() {
+        Cours course = course("math", "Mathématiques", "Examen intra", "2026-12-10T09:30:00");
+        Evaluation evaluation = course.getEvaluations().getFirst();
+        CreneauEtude slot = new CreneauEtude(
+                LocalDateTime.parse("2026-12-08T14:00:00"),
+                LocalDateTime.parse("2026-12-08T15:00:00"));
+        SeanceEtude studySession = new SeanceEtude(course, evaluation, slot.debut().toLocalDate(), 30);
+
+        String calendar = IcsCalendarExporter.generate(List.of(course), Map.of(slot, List.of(studySession)));
+
+        assertEquals(2, occurrences(calendar, "BEGIN:VEVENT\r\n"));
+        assertTrue(calendar.contains("DTSTART:20261208T140000\r\n"));
+        assertTrue(calendar.contains("DTEND:20261208T143000\r\n"));
+        assertTrue(calendar.contains("SUMMARY:Étude - Mathématiques - Examen intra\r\n"));
+        assertTrue(calendar.contains("DESCRIPTION:Séance d’étude suggérée : 30 min\r\n"));
+    }
+
     @Test
     void exportsEveryEvaluationFromAllCourses() {
         Cours maths = course("math", "Mathématiques", "Examen", "2026-12-10T09:30:00");

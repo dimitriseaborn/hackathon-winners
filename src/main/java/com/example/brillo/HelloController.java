@@ -73,6 +73,7 @@ public class HelloController {
     private List<Cours> cours = new ArrayList<>();
     private WeeklyCalendarView calendrier;
     private final Planificateur planificateur = new Planificateur();
+    private Map<CreneauEtude, List<SeanceEtude>> planningEtudeCourant = Map.of();
 
     @FXML
     private VBox assignmentsContainer;
@@ -384,6 +385,15 @@ public class HelloController {
 
             List<String> warnings = new ArrayList<>();
             List<Cours> cours = api.getListeCours(selectedSession.get().codeSession(), warnings::add);
+            Map<CreneauEtude, List<SeanceEtude>> planningEtude;
+            if (SESSION_COURANTE.equals(selectedSession.get().codeSession())) {
+                planningEtude = planningEtudeCourant;
+            } else {
+                List<CreneauEtude> creneauxEtude = calendrier.getDisponibilites().stream()
+                        .map(periode -> new CreneauEtude(periode.debut(), periode.fin()))
+                        .toList();
+                planningEtude = planificateur.genererPlanningParCreneaux(cours, creneauxEtude);
+            }
             List<Evaluation> evaluations = cours.stream()
                     .flatMap(cour -> cour.getEvaluations().stream())
                     .toList();
@@ -391,14 +401,16 @@ public class HelloController {
                     .flatMap(cour -> cour.getPlagesHoraires().stream())
                     .mapToLong(plage -> plage.occurrences().size())
                     .sum();
-            Files.writeString(file.toPath(), IcsCalendarExporter.generate(cours), StandardCharsets.UTF_8);
+            long seancesEtude = planningEtude.values().stream().mapToLong(List::size).sum();
+            Files.writeString(file.toPath(), IcsCalendarExporter.generate(cours, planningEtude),
+                    StandardCharsets.UTF_8);
             Alert confirmation = new Alert(warnings.isEmpty() ? Alert.AlertType.INFORMATION : Alert.AlertType.WARNING);
             confirmation.setTitle("Export terminé");
             confirmation.setHeaderText(warnings.isEmpty()
                     ? "Calendrier enregistré"
                     : "Calendrier enregistré avec des avertissements");
-            String content = seancesCours + " séance(s) de cours et " + evaluations.size()
-                    + " évaluation(s) exportée(s).";
+            String content = seancesCours + " séance(s) de cours, " + evaluations.size()
+                    + " évaluation(s) et " + seancesEtude + " séance(s) d’étude suggérée(s) exportée(s).";
             if (!warnings.isEmpty()) {
                 content += "\n\nAvertissements :\n- " + String.join("\n- ", warnings);
             }
@@ -498,6 +510,7 @@ public class HelloController {
                 .map(periode -> new CreneauEtude(periode.debut(), periode.fin()))
                 .toList();
         var planningParCreneau = planificateur.genererPlanningParCreneaux(cours, creneaux);
+        planningEtudeCourant = planningParCreneau;
         calendrier.afficherLibellesPlanning(creerLibellesPlanning(planningParCreneau));
     }
 
