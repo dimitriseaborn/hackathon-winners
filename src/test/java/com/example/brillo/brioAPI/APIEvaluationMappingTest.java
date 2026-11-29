@@ -65,6 +65,50 @@ class APIEvaluationMappingTest {
         assertEquals(LocalDateTime.parse("2026-10-24T09:00:00"), evaluation.getDateDebut());
         assertEquals(LocalDateTime.parse("2026-10-24T11:50:00"), evaluation.getDateFin());
         assertEquals(evaluation.getDateFin(), evaluation.getDateEvaluation());
+        assertTrue(evaluation.estConfiguree());
+        assertEquals(85, evaluation.getTempsPrevu());
+    }
+
+    @Test
+    void scalesDefaultTimeSublinearlyWithEvaluationWeight() throws Exception {
+        String json = """
+                [{
+                  "idEvaluation": "quiz-10",
+                  "titre": "Quiz 10%",
+                  "ponderation": {"valeur": 10.0}
+                }, {
+                  "idEvaluation": "exam-30",
+                  "titre": "Examen 30%",
+                  "ponderation": {"valeur": 30.0}
+                }]
+                """;
+        List<ListeEvaluations.Element> elements = JsonMapper.builder()
+                .findAndAddModules()
+                .build()
+                .readValue(json, new TypeReference<>() { });
+
+        assertEquals(60, API.toEvaluation(elements.get(0)).getTempsPrevu());
+        assertEquals(104, API.toEvaluation(elements.get(1)).getTempsPrevu());
+    }
+
+    @Test
+    void assignsMinimumDefaultTimeToEvaluationWithZeroWeight() throws Exception {
+        String json = """
+                {
+                  "idEvaluation": "quiz",
+                  "titre": "Quiz sans pondération",
+                  "ponderation": {"valeur": 0.0}
+                }
+                """;
+        ListeEvaluations.Element element = JsonMapper.builder()
+                .findAndAddModules()
+                .build()
+                .readValue(json, ListeEvaluations.Element.class);
+
+        Evaluation evaluation = API.toEvaluation(element);
+
+        assertTrue(evaluation.estConfiguree());
+        assertEquals(15, evaluation.getTempsPrevu());
     }
 
     @Test

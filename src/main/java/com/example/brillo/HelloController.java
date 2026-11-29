@@ -76,8 +76,6 @@ public class HelloController {
     @FXML
     private VBox assignmentsContainer;
     @FXML
-    private Label assignmentCountLabel;
-    @FXML
     private VBox courseGoalsContainer;
     @FXML
     private VBox dashboardContent;
@@ -110,7 +108,6 @@ public class HelloController {
         assignmentCards.sort(Comparator.comparing(card -> card.info.getDateEvaluation()));
         assignmentsContainer.getChildren().setAll(
                 assignmentCards.stream().map(card -> card.root).toList());
-        updateAssignmentCount();
         installNavigationTabs(calendarWarnings);
     }
 
@@ -409,12 +406,6 @@ public class HelloController {
         });
     }
 
-    private void updateAssignmentCount() {
-        int total = assignmentCards.size();
-        assignmentCountLabel.setText(total + (total != 1 ? " évaluations" : " évaluation"));
-    }
-
-
     private void actualiserPlanningCalendrier() {
         if (calendrier == null) {
             return;
@@ -435,11 +426,17 @@ public class HelloController {
             PeriodeDisponibilite periode = new PeriodeDisponibilite(creneau.debut(), creneau.fin());
             if (seances.isEmpty()) {
                 String message = "Aucune évaluation configurée";
-                libelles.put(periode, new WeeklyCalendarView.LibellePlanning(List.of(), message));
+                int minutesDisponibles = Math.toIntExact(java.time.Duration
+                        .between(creneau.debut(), creneau.fin()).toMinutes());
+                libelles.put(periode, new WeeklyCalendarView.LibellePlanning(
+                        List.of(), message, 0, minutesDisponibles));
                 return;
             }
 
-            String duree = formatDuration(seances.stream().mapToInt(SeanceEtude::getDuree).sum());
+            int minutesPlanifiees = seances.stream().mapToInt(SeanceEtude::getDuree).sum();
+            int minutesDisponibles = Math.toIntExact(java.time.Duration
+                    .between(creneau.debut(), creneau.fin()).toMinutes());
+            String duree = formatDuration(minutesPlanifiees);
             record TravailPlanifie(Cours cours, Evaluation evaluation) {}
             Map<TravailPlanifie, Integer> minutesParTravail = new LinkedHashMap<>();
             for (SeanceEtude seance : seances) {
@@ -464,7 +461,8 @@ public class HelloController {
                             entry.getKey(), nomsCours.get(entry.getKey()), entry.getValue()))
                     .toList();
             libelles.put(periode, new WeeklyCalendarView.LibellePlanning(
-                    coursPlanifies, duree + " à étudier\n" + lignes));
+                    coursPlanifies, duree + " à étudier\n" + lignes,
+                    minutesPlanifiees, minutesDisponibles));
         });
         calendrier.afficherLibellesPlanning(libelles);
     }
@@ -507,12 +505,14 @@ public class HelloController {
         private final VBox root = new VBox(9);
         private final VBox editor = new VBox(10);
         private final Text titleLabel;
-        private final TextField estimatedTimeField = new TextField("1");
+        private final TextField estimatedTimeField = new TextField();
         private final TextField progressPercentField = new TextField("0");
         private final Label validationMessage = new Label();
 
         private AssignmentCard(Evaluation info, String nomCourse) {
             this.info = info;
+            estimatedTimeField.setText(info.estConfiguree()
+                    ? formatNumber(info.getTempsPrevu() / 60.0) : "1");
             root.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 10px;");
 
             titleLabel = new Text(info.getNom());
@@ -588,7 +588,6 @@ public class HelloController {
             showValidationMessage(null);
             updateTitleStyle();
             setEditorVisible(false);
-            updateAssignmentCount();
             actualiserPlanningCalendrier();
         }
 
