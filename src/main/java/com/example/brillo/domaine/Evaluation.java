@@ -4,7 +4,7 @@ package com.example.brillo.domaine;
 import java.time.LocalDateTime;
 import java.time.Duration;
 
-public class Remise {
+public class Evaluation {
 
     private final String id;
     private String nom;
@@ -15,8 +15,8 @@ public class Remise {
     private boolean configuree;
 
     // Constructeur
-    public Remise(String id, String nom, LocalDateTime dateRemise,
-                  double ponderation) {
+    public Evaluation(String id, String nom, LocalDateTime dateRemise,
+                      double ponderation) {
 
         this.id = id;
         this.nom = nom;

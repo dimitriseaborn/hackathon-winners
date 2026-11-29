@@ -10,7 +10,7 @@ public class Cours {
     private String nom;
     private double noteActuelle;
     private double noteEsperee;
-    private final List<Remise> remises;
+    private final List<Evaluation> evaluations;
 
     // Constructeur
     public Cours(String id, String nom, double noteActuelle,
@@ -20,7 +20,7 @@ public class Cours {
         this.nom = nom;
         setNoteActuelle(noteActuelle);
         setNoteEsperee(noteEsperee);
-        this.remises = new ArrayList<>();
+        this.evaluations = new ArrayList<>();
     }
 
     // Getters
@@ -40,8 +40,8 @@ public class Cours {
         return noteEsperee;
     }
 
-    public List<Remise> getRemises() {
-        return List.copyOf(remises);
+    public List<Evaluation> getRemises() {
+        return List.copyOf(evaluations);
     }
 
     // Setters
@@ -70,17 +70,17 @@ public class Cours {
     }
 
     // Gestion des remises
-    public void ajouterRemise(Remise remise) {
-        if (remise == null) {
+    public void ajouterRemise(Evaluation evaluation) {
+        if (evaluation == null) {
             throw new IllegalArgumentException(
                     "La remise ne peut pas être nulle.");
         }
 
-        remises.add(remise);
+        evaluations.add(evaluation);
     }
 
-    public void supprimerRemise(Remise remise) {
-        remises.remove(remise);
+    public void supprimerRemise(Evaluation evaluation) {
+        evaluations.remove(evaluation);
     }
 
     // Méthodes métier
@@ -92,15 +92,15 @@ public class Cours {
         return noteActuelle >= noteEsperee;
     }
 
-    public List<Remise> getRemisesRestantes() {
-        List<Remise> remisesRestantes = new ArrayList<>();
+    public List<Evaluation> getRemisesRestantes() {
+        List<Evaluation> remisesRestantes = new ArrayList<>();
 
-        for (Remise remise : remises) {
-            if (remise.estConfiguree() &&
-                    !remise.estTerminee() &&
-                    !remise.estEnRetard()) {
+        for (Evaluation evaluation : evaluations) {
+            if (evaluation.estConfiguree() &&
+                    !evaluation.estTerminee() &&
+                    !evaluation.estEnRetard()) {
 
-                remisesRestantes.add(remise);
+                remisesRestantes.add(evaluation);
             }
         }
 
@@ -110,8 +110,8 @@ public class Cours {
     public int calculerTempsTravailRestant() {
         int tempsTotal = 0;
 
-        for (Remise remise : getRemisesRestantes()) {
-            tempsTotal += remise.calculerTempsRestant();
+        for (Evaluation evaluation : getRemisesRestantes()) {
+            tempsTotal += evaluation.calculerTempsRestant();
         }
 
         return tempsTotal;
@@ -120,8 +120,8 @@ public class Cours {
     public double calculerPonderationRestante() {
         double ponderationTotale = 0;
 
-        for (Remise remise : getRemisesRestantes()) {
-            ponderationTotale += remise.getPonderation();
+        for (Evaluation evaluation : getRemisesRestantes()) {
+            ponderationTotale += evaluation.getPonderation();
         }
 
         return ponderationTotale;

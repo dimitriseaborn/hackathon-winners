@@ -6,15 +6,15 @@ import java.time.LocalDate;
 public class SeanceEtude {
 
     private final Cours cours;
-    private final Remise remise;
+    private final Evaluation evaluation;
     private final LocalDate date;
     private final int duree;
 
     // Constructeur
-    public SeanceEtude(Cours cours, Remise remise,
+    public SeanceEtude(Cours cours, Evaluation evaluation,
                        LocalDate date, int duree) {
 
-        if (cours == null || remise == null || date == null) {
+        if (cours == null || evaluation == null || date == null) {
             throw new IllegalArgumentException(
                     "Les informations de la séance sont invalides.");
         }
@@ -24,13 +24,13 @@ public class SeanceEtude {
                     "La durée doit être supérieure à 0.");
         }
 
-        if (!cours.getRemises().contains(remise)) {
+        if (!cours.getRemises().contains(evaluation)) {
             throw new IllegalArgumentException(
                     "La remise n'appartient pas au cours.");
         }
 
         this.cours = cours;
-        this.remise = remise;
+        this.evaluation = evaluation;
         this.date = date;
         this.duree = duree;
     }
@@ -40,8 +40,8 @@ public class SeanceEtude {
         return cours;
     }
 
-    public Remise getRemise() {
-        return remise;
+    public Evaluation getRemise() {
+        return evaluation;
     }
 
     public LocalDate getDate() {
