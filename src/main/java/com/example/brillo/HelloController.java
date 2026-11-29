@@ -415,7 +415,7 @@ public class HelloController {
             PeriodeDisponibilite periode = new PeriodeDisponibilite(creneau.debut(), creneau.fin());
             if (seances.isEmpty()) {
                 String message = "Aucune évaluation configurée";
-                libelles.put(periode, new WeeklyCalendarView.LibellePlanning(message, message));
+                libelles.put(periode, new WeeklyCalendarView.LibellePlanning(List.of(), message));
                 return;
             }
 
@@ -426,12 +426,25 @@ public class HelloController {
                 TravailPlanifie travail = new TravailPlanifie(seance.getCours(), seance.getRemise());
                 minutesParTravail.merge(travail, seance.getDuree(), Integer::sum);
             }
+            Map<String, String> nomsCours = new LinkedHashMap<>();
+            Map<String, List<WeeklyCalendarView.LibelleRemise>> remisesParCours = new LinkedHashMap<>();
             StringJoiner lignes = new StringJoiner("\n");
-            minutesParTravail.forEach((travail, minutes) -> lignes.add(
-                    travail.evaluation().getNom() + " · " + travail.cours().getNom()
-                            + " · " + formatDuration(minutes)));
+            minutesParTravail.forEach((travail, minutes) -> {
+                String cleCours = WeeklyCalendarView.cleCours(travail.cours());
+                String nomCours = WeeklyCalendarView.nomCours(travail.cours());
+                String nomRemise = travail.evaluation().getNom();
+                nomRemise = nomRemise == null || nomRemise.isBlank() ? "Remise sans nom" : nomRemise;
+                nomsCours.putIfAbsent(cleCours, nomCours);
+                remisesParCours.computeIfAbsent(cleCours, ignored -> new ArrayList<>())
+                        .add(new WeeklyCalendarView.LibelleRemise(nomRemise, formatDuration(minutes)));
+                lignes.add(nomRemise + " · " + nomCours + " · " + formatDuration(minutes));
+            });
+            List<WeeklyCalendarView.LibelleCours> coursPlanifies = remisesParCours.entrySet().stream()
+                    .map(entry -> new WeeklyCalendarView.LibelleCours(
+                            entry.getKey(), nomsCours.get(entry.getKey()), entry.getValue()))
+                    .toList();
             libelles.put(periode, new WeeklyCalendarView.LibellePlanning(
-                    lignes.toString(), duree + " à étudier\n" + lignes));
+                    coursPlanifies, duree + " à étudier\n" + lignes));
         });
         calendrier.afficherLibellesPlanning(libelles);
     }
