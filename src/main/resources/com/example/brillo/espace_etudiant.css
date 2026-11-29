@@ -1,0 +1,33 @@
+.dashboard-section {
+    -fx-text-fill: #3546b9;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.dashboard-section > .title {
+    -fx-background-color: white;
+    -fx-background-radius: 12px;
+    -fx-border-color: #dce2fc;
+    -fx-border-radius: 12px;
+    -fx-padding: 11px 15px;
+    -fx-cursor: hand;
+}
+
+.dashboard-section > .title:hover {
+    -fx-background-color: #eef0ff;
+}
+
+.dashboard-section:focused > .title {
+    -fx-border-color: #5363d8;
+}
+
+.dashboard-section > .title > .arrow-button > .arrow {
+    -fx-background-color: #5363d8;
+    -fx-effect: null;
+}
+
+.dashboard-section > .content {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 12px 0 0 0;
+}
