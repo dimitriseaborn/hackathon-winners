@@ -24,7 +24,7 @@ public class SeanceEtude {
                     "La durée doit être supérieure à 0.");
         }
 
-        if (!cours.getRemises().contains(evaluation)) {
+        if (!cours.getEvaluations().contains(evaluation)) {
             throw new IllegalArgumentException(
                     "La remise n'appartient pas au cours.");
         }
