@@ -1,0 +1,73 @@
+package com.example.brillo.brioAPI;
+
+import com.example.brillo.brioAPI.dto.ListeEvaluations;
+import com.example.brillo.domaine.Evaluation;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class APIEvaluationMappingTest {
+    @Test
+    void mapsSubmissionDeadlineWhenEffectivePeriodIsMissing() throws Exception {
+        String json = """
+                {
+                  "idEvaluation": "evaluation-2",
+                  "titre": "Livrable 1 - Analyse",
+                  "ponderation": {"valeur": 9.0},
+                  "typePeriodeEvaluation": "DATE_REMISE",
+                  "parametresEvaluationGroupe": [{
+                    "horodateRemise": "2026-09-22T15:00:00-04:00"
+                  }]
+                }
+                """;
+        ListeEvaluations.Element element = JsonMapper.builder()
+                .findAndAddModules()
+                .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+                .build()
+                .readValue(json, ListeEvaluations.Element.class);
+
+        Evaluation evaluation = API.toEvaluation(element);
+
+        assertEquals(LocalDateTime.parse("2026-09-22T15:00:00"), evaluation.getDateEvaluation());
+    }
+
+    @Test
+    void skipsEvaluationsWithoutAnEndDateAndCollectsWarnings() throws Exception {
+        String json = """
+                [{
+                  "idEvaluation": "invalid",
+                  "titre": "Examen sans date",
+                  "ponderation": {"valeur": 10.0}
+                }, {
+                  "idEvaluation": "valid",
+                  "titre": "Examen valide",
+                  "ponderation": {"valeur": 20.0},
+                  "periodeDisponibiliteEffective": {
+                    "horodateFin": "2026-12-10T09:30:00-05:00"
+                  }
+                }]
+                """;
+        List<ListeEvaluations.Element> elements = JsonMapper.builder()
+                .findAndAddModules()
+                .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+                .build()
+                .readValue(json, new TypeReference<>() { });
+        List<String> warnings = new ArrayList<>();
+
+        List<Evaluation> evaluations = API.mapEvaluations(elements, "Mathématiques", warnings::add);
+
+        assertEquals(1, evaluations.size());
+        assertEquals("Examen valide", evaluations.get(0).getNom());
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).contains("Mathématiques"));
+        assertTrue(warnings.get(0).contains("Examen sans date"));
+    }
+}
