@@ -1,6 +1,6 @@
 package com.example.brillo;
 
-import com.example.brillo.brioAPI.API;
+import com.example.brillo.brioAPI.BrioAPI;
 import com.example.brillo.brioAPI.EchelleCoteConverter;
 import com.example.brillo.brioAPI.dto.EchelleCote;
 import com.example.brillo.brioAPI.dto.ListeSession;
@@ -32,6 +32,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import com.example.brillo.algorithme.Planificateur;
@@ -41,6 +44,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
@@ -64,7 +68,7 @@ import static java.time.LocalDateTime.now;
 
 public class HelloController {
 
-    private API api;
+    private BrioAPI api;
     private static final String SESSION_COURANTE = "A26";
     private List<Cours> cours = new ArrayList<>();
     private WeeklyCalendarView calendrier;
@@ -75,6 +79,10 @@ public class HelloController {
     @FXML
     private Label assignmentCountLabel;
     @FXML
+    private VBox updatesContainer;
+    @FXML
+    private Label updatesCountLabel;
+    @FXML
     private VBox courseGoalsContainer;
     @FXML
     private VBox dashboardContent;
@@ -83,14 +91,18 @@ public class HelloController {
     @FXML
     private Button statisticsButton;
     @FXML
-    private Label greetingLabel;
+    private Text greetingPrefix;
+    @FXML
+    private Text greetingName;
 
     private final List<AssignmentCard> assignmentCards = new ArrayList<>();
 
     public void init_controlleur() {
         List<String> calendarWarnings = new ArrayList<>();
         cours = api.getListeCours(SESSION_COURANTE, calendarWarnings::add);
-        populateCourseGoals();
+        Map<String, ResultatsCours.Element> resultsByCourse = new HashMap<>();
+        populateCourseGoals(resultsByCourse);
+        populateNewSinceLastVisit(resultsByCourse);
         assignmentCards.clear();
 
         for (Cours matiere : cours) {
@@ -105,7 +117,6 @@ public class HelloController {
         assignmentCards.sort(Comparator.comparing(card -> card.info.getDateEvaluation()));
         assignmentsContainer.getChildren().setAll(
                 assignmentCards.stream().map(card -> card.root).toList());
-        updateAssignmentCount();
         installNavigationTabs(calendarWarnings);
     }
 
@@ -123,7 +134,7 @@ public class HelloController {
 
         Tab dashboardTab = new Tab("Tableau de bord", dashboardTabContent);
         calendrier = new WeeklyCalendarView(cours, calendarWarnings, List.of(),
-                this::actualiserPlanningCalendrier);
+                this::actualiserPlanningCalendrier, this::onExportCalendar);
         Tab calendarTab = new Tab("Calendrier", calendrier);
         dashboardTab.setClosable(false);
         calendarTab.setClosable(false);
@@ -135,9 +146,10 @@ public class HelloController {
         dashboardContent.getChildren().setAll(greetingHeader, tabs);
     }
 
-    private void populateCourseGoals() {
+    private void populateCourseGoals(Map<String, ResultatsCours.Element> resultsByCourse) {
         courseGoalsContainer.getChildren().clear();
         for (Cours course : cours) {
+            updateCurrentCourseGrade(course, resultsByCourse);
             EchelleCote echelle = null;
             if (course.getId() != null && !course.getId().isBlank()) {
                 try {
@@ -154,6 +166,87 @@ public class HelloController {
                     "Aucun cours trouvé pour la session " + SESSION_COURANTE + "."));
         }
         ajusterLargeurMinimale();
+    }
+
+    private void updateCurrentCourseGrade(Cours course, Map<String, ResultatsCours.Element> resultsByCourse) {
+        try {
+            ResultatsCours results = api.getResultatsCours(course.getId());
+            if (results == null || results.element() == null) {
+                course.setNoteActuelle(0);
+                return;
+            }
+            resultsByCourse.put(course.getId(), results.element());
+            course.setNoteActuelle(results.element().moyenneEnPourcentage());
+        } catch (RuntimeException exception) {
+            course.setNoteActuelle(0);
+            System.err.println("Impossible de récupérer les résultats de " + course.getNom()
+                    + " : " + exception.getMessage());
+        }
+    }
+
+    private void populateNewSinceLastVisit(Map<String, ResultatsCours.Element> resultsByCourse) {
+        updatesContainer.getChildren().clear();
+        String accountId = null;
+        if (api != null && api.getUserInfo() != null) {
+            accountId = api.getUserInfo().sub();
+            if ((accountId == null || accountId.isBlank()) && api.getUserInfo().identite() != null) {
+                accountId = api.getUserInfo().identite().idUtilisateur();
+            }
+        }
+
+        try {
+            Path snapshotPath = NewSinceLastVisitTracker.defaultSnapshotPath(accountId, SESSION_COURANTE);
+            NewSinceLastVisitTracker.TrackingResult result = new NewSinceLastVisitTracker(snapshotPath)
+                    .update(accountId, SESSION_COURANTE, cours, resultsByCourse);
+            List<NewSinceLastVisitTracker.Update> updates = result.updates();
+            updatesCountLabel.setText(updates.size() + (updates.size() == 1 ? " nouveauté" : " nouveautés"));
+
+            if (result.status() == NewSinceLastVisitTracker.Status.BASELINE_CREATED) {
+                addUpdateMessage("Le suivi local commence. Les nouveautés apparaîtront à votre prochaine visite.");
+                return;
+            }
+            if (result.status() == NewSinceLastVisitTracker.Status.NO_DATA) {
+                addUpdateMessage("Les données de cours sont indisponibles. L’historique local a été conservé.");
+                return;
+            }
+            if (updates.isEmpty()) {
+                addUpdateMessage("Aucune nouveauté depuis votre dernière visite.");
+                return;
+            }
+
+            int visibleUpdates = Math.min(updates.size(), 8);
+            for (int index = 0; index < visibleUpdates; index++) {
+                updatesContainer.getChildren().add(createUpdateCard(updates.get(index)));
+            }
+            if (updates.size() > visibleUpdates) {
+                addUpdateMessage("Et " + (updates.size() - visibleUpdates) + " autre(s) changement(s).");
+            }
+        } catch (IOException | RuntimeException exception) {
+            updatesCountLabel.setText("Indisponible");
+            addUpdateMessage("Impossible de mettre à jour le suivi local.");
+            System.err.println("Impossible de mettre à jour le suivi local : " + exception.getMessage());
+        }
+    }
+
+    private VBox createUpdateCard(NewSinceLastVisitTracker.Update update) {
+        VBox card = new VBox(4.0);
+        card.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 12px;");
+        Label title = new Label(update.title());
+        title.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #29364d;");
+        Label course = new Label(update.courseName());
+        course.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #5363d8;");
+        Label details = new Label(update.details());
+        details.setWrapText(true);
+        details.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748b;");
+        card.getChildren().setAll(title, course, details);
+        return card;
+    }
+
+    private void addUpdateMessage(String message) {
+        Label label = new Label(message);
+        label.setWrapText(true);
+        label.setStyle("-fx-font-size: 13px; -fx-text-fill: #64748b;");
+        updatesContainer.getChildren().add(label);
     }
 
     private HBox createCourseGoalRow(Cours course, EchelleCote echelle) {
@@ -206,8 +299,10 @@ public class HelloController {
         gradeInputs.setAlignment(Pos.CENTER);
         currentGrade.setMinWidth(154.0);
         currentGrade.setPrefWidth(154.0);
+        currentGrade.setMaxWidth(Region.USE_PREF_SIZE);
         gradeInputs.setMinWidth(154.0);
         gradeInputs.setPrefWidth(154.0);
+        gradeInputs.setMaxWidth(Region.USE_PREF_SIZE);
         HBox row = new HBox(10.0, courseLabel, currentGrade, gradeInputs);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 11px;");
@@ -252,7 +347,6 @@ public class HelloController {
     }
 
 
-    @FXML
     private void onExportCalendar() {
         if (api == null) {
             showExportError("La connexion à Brio n'est pas disponible.");
@@ -283,7 +377,7 @@ public class HelloController {
             fileChooser.setInitialFileName("cours-et-evaluations.ics");
             fileChooser.getExtensionFilters().add(
                     new FileChooser.ExtensionFilter("Fichier calendrier iCalendar (*.ics)", "*.ics"));
-            File file = fileChooser.showSaveDialog(assignmentsContainer.getScene().getWindow());
+            File file = fileChooser.showSaveDialog(calendrier.getScene().getWindow());
             if (file == null) {
                 return;
             }
@@ -389,12 +483,6 @@ public class HelloController {
         });
     }
 
-    private void updateAssignmentCount() {
-        int total = assignmentCards.size();
-        assignmentCountLabel.setText(total + (total != 1 ? " évaluations" : " évaluation"));
-    }
-
-
     private void actualiserPlanningCalendrier() {
         if (calendrier == null) {
             return;
@@ -415,23 +503,43 @@ public class HelloController {
             PeriodeDisponibilite periode = new PeriodeDisponibilite(creneau.debut(), creneau.fin());
             if (seances.isEmpty()) {
                 String message = "Aucune évaluation configurée";
-                libelles.put(periode, new WeeklyCalendarView.LibellePlanning(message, message));
+                int minutesDisponibles = Math.toIntExact(java.time.Duration
+                        .between(creneau.debut(), creneau.fin()).toMinutes());
+                libelles.put(periode, new WeeklyCalendarView.LibellePlanning(
+                        List.of(), message, 0, minutesDisponibles));
                 return;
             }
 
-            String duree = formatDuration(seances.stream().mapToInt(SeanceEtude::getDuree).sum());
+            int minutesPlanifiees = seances.stream().mapToInt(SeanceEtude::getDuree).sum();
+            int minutesDisponibles = Math.toIntExact(java.time.Duration
+                    .between(creneau.debut(), creneau.fin()).toMinutes());
+            String duree = formatDuration(minutesPlanifiees);
             record TravailPlanifie(Cours cours, Evaluation evaluation) {}
             Map<TravailPlanifie, Integer> minutesParTravail = new LinkedHashMap<>();
             for (SeanceEtude seance : seances) {
                 TravailPlanifie travail = new TravailPlanifie(seance.getCours(), seance.getRemise());
                 minutesParTravail.merge(travail, seance.getDuree(), Integer::sum);
             }
+            Map<String, String> nomsCours = new LinkedHashMap<>();
+            Map<String, List<WeeklyCalendarView.LibelleRemise>> remisesParCours = new LinkedHashMap<>();
             StringJoiner lignes = new StringJoiner("\n");
-            minutesParTravail.forEach((travail, minutes) -> lignes.add(
-                    travail.evaluation().getNom() + " · " + travail.cours().getNom()
-                            + " · " + formatDuration(minutes)));
+            minutesParTravail.forEach((travail, minutes) -> {
+                String cleCours = WeeklyCalendarView.cleCours(travail.cours());
+                String nomCours = WeeklyCalendarView.nomCours(travail.cours());
+                String nomRemise = travail.evaluation().getNom();
+                nomRemise = nomRemise == null || nomRemise.isBlank() ? "Remise sans nom" : nomRemise;
+                nomsCours.putIfAbsent(cleCours, nomCours);
+                remisesParCours.computeIfAbsent(cleCours, ignored -> new ArrayList<>())
+                        .add(new WeeklyCalendarView.LibelleRemise(nomRemise, formatDuration(minutes)));
+                lignes.add(nomRemise + " · " + nomCours + " · " + formatDuration(minutes));
+            });
+            List<WeeklyCalendarView.LibelleCours> coursPlanifies = remisesParCours.entrySet().stream()
+                    .map(entry -> new WeeklyCalendarView.LibelleCours(
+                            entry.getKey(), nomsCours.get(entry.getKey()), entry.getValue()))
+                    .toList();
             libelles.put(periode, new WeeklyCalendarView.LibellePlanning(
-                    lignes.toString(), duree + " à étudier\n" + lignes));
+                    coursPlanifies, duree + " à étudier\n" + lignes,
+                    minutesPlanifiees, minutesDisponibles));
         });
         calendrier.afficherLibellesPlanning(libelles);
     }
@@ -473,16 +581,19 @@ public class HelloController {
         private final Evaluation info;
         private final VBox root = new VBox(9);
         private final VBox editor = new VBox(10);
-        private final Label titleLabel;
-        private final TextField estimatedTimeField = new TextField("1");
+        private final Text titleLabel;
+        private final TextField estimatedTimeField = new TextField();
         private final TextField progressPercentField = new TextField("0");
         private final Label validationMessage = new Label();
 
         private AssignmentCard(Evaluation info, String nomCourse) {
             this.info = info;
+            estimatedTimeField.setText(info.estConfiguree()
+                    ? formatNumber(info.getTempsPrevu() / 60.0) : "1");
             root.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 10px;");
 
-            titleLabel = new Label(info.getNom());
+            titleLabel = new Text(info.getNom());
+            titleLabel.setFont(Font.font("Arial", FontWeight.BOLD, 16));
             updateTitleStyle();
             Label courseLabel = new Label(nomCourse + "  ·  " + info.calculerJoursRestantsFormatee(now()));
             courseLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #8994a8;");
@@ -554,7 +665,6 @@ public class HelloController {
             showValidationMessage(null);
             updateTitleStyle();
             setEditorVisible(false);
-            updateAssignmentCount();
             actualiserPlanningCalendrier();
         }
 
@@ -565,10 +675,12 @@ public class HelloController {
         }
 
         private void updateTitleStyle() {
-            if (info.estConfiguree()) {
-                titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 900; -fx-text-fill: #5363d8;");
+            boolean terminee = info.estTerminee();
+            titleLabel.setStrikethrough(terminee);
+            if (info.estConfiguree() && !terminee) {
+                titleLabel.setStyle("-fx-fill: #5363d8;");
             } else {
-                titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #8994a8;");
+                titleLabel.setStyle("-fx-fill: #8994a8;");
             }
         }
 
@@ -601,15 +713,15 @@ public class HelloController {
         return (int) minutes;
     }
 
-    public API getApi() {
+    public BrioAPI getApi() {
         return api;
     }
 
-    public void setApi(API api) {
+    public void setApi(BrioAPI api) {
         this.api = api;
         String userName = api == null || api.getUserInfo() == null ? null : api.getUserInfo().name();
-        greetingLabel.setText(userName == null || userName.isBlank()
-                ? "Salut !"
-                : "Salut, " + userName.trim() + " !");
+        boolean hasName = userName != null && !userName.isBlank();
+        greetingPrefix.setText(hasName ? "Salut, " : "Salut");
+        greetingName.setText(hasName ? userName.trim() : "");
     }
 }

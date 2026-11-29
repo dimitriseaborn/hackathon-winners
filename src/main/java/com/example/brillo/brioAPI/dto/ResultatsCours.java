@@ -18,6 +18,12 @@ public record ResultatsCours(
             @JsonProperty("ponderationCumulee") ValeurNote ponderationCumulee,
             @JsonProperty("resultatsEvaluationsApprenantAbrege") List<ResultatEvaluation> resultatsEvaluationsApprenantAbrege
     ) {
+        public double moyenneEnPourcentage() {
+            if (noteCumulee == null || ponderationCumulee == null || ponderationCumulee.valeur() <= 0) {
+                return 0;
+            }
+            return noteCumulee.valeur() / ponderationCumulee.valeur() * 100;
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

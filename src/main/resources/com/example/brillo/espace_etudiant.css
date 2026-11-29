@@ -56,7 +56,7 @@
 
 .dashboard-tabs > .tab-header-area > .headers-region > .tab .tab-label {
     -fx-text-fill: #68758d;
-    -fx-font-weight: bold;
+    -fx-font-weight: 900;
 }
 
 .dashboard-tabs > .tab-header-area > .headers-region > .tab:selected {

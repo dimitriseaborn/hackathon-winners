@@ -21,7 +21,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
-public class API {
+public class API implements BrioAPI {
     private HttpClient client;
     private Config config;
     private AtomicReference<String> token;
@@ -262,10 +262,17 @@ public class API {
         }
         EvaluationDates dates = evaluationDates(element);
         double ponderation = element.ponderation() == null ? 0 : element.ponderation().valeur();
-        return new Evaluation(element.idEvaluation(), element.titre(),
+        Evaluation evaluation = new Evaluation(element.idEvaluation(), element.titre(),
                 dates.start() == null ? null : dates.start().toLocalDateTime(),
                 dates.end() == null ? null : dates.end().toLocalDateTime(), ponderation,
                 element.sommativePonderation());
+        evaluation.configurer(defaultEstimatedMinutes(evaluation.getPonderation()), 0);
+        return evaluation;
+    }
+
+    private static int defaultEstimatedMinutes(double ponderation) {
+        double normalizedWeight = Math.max(0, ponderation) / 10.0;
+        return Math.max(180, (int) Math.round(180 * Math.sqrt(normalizedWeight)));
     }
 
     private static EvaluationDates evaluationDates(ListeEvaluations.Element element) {
