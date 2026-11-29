@@ -82,6 +82,7 @@ public class HelloController {
     private VBox updatesContainer;
     @FXML
     private Label updatesCountLabel;
+    @FXML
     private VBox courseGoalsContainer;
     @FXML
     private VBox dashboardContent;
