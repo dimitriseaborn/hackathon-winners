@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane fitToWidth="true" hbarPolicy="NEVER" style="-fx-background-color: #f4f7fb; -fx-background: #f4f7fb;" vbarPolicy="AS_NEEDED" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.brillo.StatisticsController">
+    <content>
+        <VBox minWidth="805.0" prefHeight="1049.0" prefWidth="805.0" spacing="20.0" style="-fx-background-color: #f4f7fb; -fx-font-family: 'Arial';">
+            <padding>
+                <Insets bottom="28.0" left="34.0" right="34.0" top="28.0" />
+            </padding>
+
+            <HBox alignment="CENTER_LEFT" spacing="16.0">
+                <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+                    <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #5263d9;" text="STUDY FLOW  /  STATISTIQUES" />
+                    <Label style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Mes statistiques" />
+                    <Label style="-fx-font-size: 14px; -fx-text-fill: #718096;" text="Consultez et simulez votre progression par cours." />
+                </VBox>
+                <Button fx:id="closeButton" onAction="#onCloseStatistics" style="-fx-background-color: white; -fx-background-radius: 9px; -fx-padding: 10px 15px; -fx-text-fill: #53627a; -fx-font-weight: bold; -fx-cursor: hand;" text="← Tableau de bord" />
+            </HBox>
+
+            <HBox spacing="16.0">
+                <VBox spacing="8.0" style="-fx-background-color: white; -fx-background-radius: 14px; -fx-padding: 16px;" HBox.hgrow="ALWAYS">
+                    <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #526078;" text="Session à observer" />
+                    <ComboBox fx:id="sessionSelector" maxWidth="Infinity" style="-fx-background-radius: 8px;" />
+                </VBox>
+                <VBox spacing="8.0" style="-fx-background-color: white; -fx-background-radius: 14px; -fx-padding: 16px;" HBox.hgrow="ALWAYS">
+                    <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #526078;" text="Cours de la session" />
+                    <ComboBox fx:id="courseSelector" maxWidth="Infinity" style="-fx-background-radius: 8px;" />
+                </VBox>
+            </HBox>
+
+            <VBox spacing="16.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
+                <VBox spacing="5.0">
+                    <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Statistiques des résultats" />
+                    <Label fx:id="selectionSummaryLabel" style="-fx-font-size: 12px; -fx-text-fill: #8994a8;" text="Données de démonstration" />
+                </VBox>
+                <HBox spacing="12.0">
+                    <VBox spacing="8.0" style="-fx-background-color: #f8f9fc; -fx-background-radius: 11px; -fx-padding: 16px;" HBox.hgrow="ALWAYS">
+                        <Label style="-fx-font-size: 12px; -fx-text-fill: #718096;" text="Moyenne actuelle" />
+                        <Label fx:id="currentAverageLabel" style="-fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: #5363d8;" text="-- %" />
+                    </VBox>
+                    <VBox spacing="8.0" style="-fx-background-color: #f8f9fc; -fx-background-radius: 11px; -fx-padding: 16px;" HBox.hgrow="ALWAYS">
+                        <Label style="-fx-font-size: 12px; -fx-text-fill: #718096;" text="Évaluations à compléter" wrapText="true" />
+                        <Label fx:id="remainingEvaluationsLabel" style="-fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: #d97742;" text="--" />
+                    </VBox>
+                    <VBox spacing="8.0" style="-fx-background-color: #f8f9fc; -fx-background-radius: 11px; -fx-padding: 16px;" HBox.hgrow="ALWAYS">
+                        <Label style="-fx-font-size: 12px; -fx-text-fill: #718096;" text="Évaluations complétées" wrapText="true" />
+                        <Label fx:id="completedEvaluationsLabel" style="-fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: #27834b;" text="--" />
+                    </VBox>
+                    <VBox spacing="8.0" style="-fx-background-color: #f8f9fc; -fx-background-radius: 11px; -fx-padding: 16px;" HBox.hgrow="ALWAYS">
+                        <Label style="-fx-font-size: 12px; -fx-text-fill: #718096;" text="Objectifs en danger" wrapText="true" />
+                        <Label fx:id="goalsAtRiskLabel" style="-fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: #d97742;" text="--" />
+                    </VBox>
+                </HBox>
+            </VBox>
+
+            <VBox spacing="14.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
+                <VBox spacing="5.0">
+                    <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Simulateur de résultats" />
+                    <Label style="-fx-font-size: 12px; -fx-text-fill: #8994a8;" text="Ajustez une note fictive pour chaque remise restante du cours." wrapText="true" />
+                    <Label style="-fx-font-size: 11px; -fx-text-fill: #8994a8;" text="Maquette seulement : la note attendue et l’atteinte de l’objectif ne sont pas calculées." wrapText="true" />
+                </VBox>
+                <VBox fx:id="simulatorContainer" spacing="10.0" />
+            </VBox>
+
+            <VBox spacing="12.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
+                <VBox spacing="5.0">
+                    <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Évolution temporelle des notes" />
+                    <Label style="-fx-font-size: 12px; -fx-text-fill: #8994a8;" text="Comparaison illustrative de votre note et de la moyenne du groupe." wrapText="true" />
+                </VBox>
+                <VBox fx:id="chartContainer" minHeight="340.0" />
+                <Label style="-fx-font-size: 11px; -fx-text-fill: #8994a8;" text="Courbes d’exemple statiques, sans calcul ni données réelles." wrapText="true" />
+            </VBox>
+        </VBox>
+    </content>
+</ScrollPane>

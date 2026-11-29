@@ -14,9 +14,11 @@ public class HelloApplication extends Application {
         AuthHandler authHandler = new AuthHandler();
         authHandler.askUserForAuthToken();
         FXMLLoader fxmlLoader = new FXMLLoader(HelloApplication.class.getResource("hello-view.fxml"));
-        Scene scene = new Scene(fxmlLoader.load(), 320, 240);
-        stage.setTitle("Hello!");
+        Scene scene = new Scene(fxmlLoader.load(), 1240, 820);
+        stage.setTitle("Study Flow");
         stage.setScene(scene);
+        stage.setMinWidth(1240);
+        stage.setMinHeight(820);
         stage.show();
     }
 }

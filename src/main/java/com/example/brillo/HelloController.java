@@ -1,14 +1,270 @@
 package com.example.brillo;
 
+import javafx.fxml.FXMLLoader;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Slider;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+
+import java.io.IOException;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class HelloController {
-    @FXML
-    private Label welcomeText;
+    private static final List<AssignmentInfo> SAMPLE_ASSIGNMENTS = List.of(
+            new AssignmentInfo("Révision du chapitre 6", "Mathématiques", "Aujourd'hui", 20),
+            new AssignmentInfo("Compte rendu de laboratoire", "Biologie", "Demain", 25),
+            new AssignmentInfo("Lecture : pages 42–68", "Histoire", "Dans 2 jours", 15),
+            new AssignmentInfo("Exercices de grammaire", "Français", "Dans 3 jours", 10),
+            new AssignmentInfo("Préparer la présentation", "Anglais", "Dans 5 jours", 30)
+    );
 
     @FXML
-    protected void onHelloButtonClick() {
-        welcomeText.setText("Welcome to JavaFX Application!");
+    private VBox assignmentsContainer;
+    @FXML
+    private Label assignmentCountLabel;
+    @FXML
+    private TextField mathPercentageGoal;
+    @FXML
+    private TextField mathLetterGoal;
+    @FXML
+    private TextField biologyPercentageGoal;
+    @FXML
+    private TextField biologyLetterGoal;
+    @FXML
+    private TextField historyPercentageGoal;
+    @FXML
+    private TextField historyLetterGoal;
+    @FXML
+    private TextField frenchPercentageGoal;
+    @FXML
+    private TextField frenchLetterGoal;
+    @FXML
+    private TextField englishPercentageGoal;
+    @FXML
+    private TextField englishLetterGoal;
+    @FXML
+    private TextArea plannerResultArea;
+    @FXML
+    private Button statisticsButton;
+
+    private final List<AssignmentCard> assignmentCards = new ArrayList<>();
+
+    @FXML
+    private void initialize() {
+        linkGradeInputs(mathPercentageGoal, mathLetterGoal);
+        linkGradeInputs(biologyPercentageGoal, biologyLetterGoal);
+        linkGradeInputs(historyPercentageGoal, historyLetterGoal);
+        linkGradeInputs(frenchPercentageGoal, frenchLetterGoal);
+        linkGradeInputs(englishPercentageGoal, englishLetterGoal);
+
+        for (AssignmentInfo info : SAMPLE_ASSIGNMENTS) {
+            AssignmentCard card = new AssignmentCard(info);
+            assignmentCards.add(card);
+            assignmentsContainer.getChildren().add(card.root);
+        }
+        updateAssignmentCount();
+    }
+
+    @FXML
+    private void onOpenStatistics() throws IOException {
+        FXMLLoader loader = new FXMLLoader(HelloController.class.getResource("statistiques.fxml"));
+        Stage statisticsStage = new Stage();
+        statisticsStage.initOwner((Stage) statisticsButton.getScene().getWindow());
+        statisticsStage.setTitle("Study Flow · Mes statistiques");
+        statisticsStage.setScene(new Scene(loader.load(), 1240, 900));
+        statisticsStage.setMinWidth(1240);
+        statisticsStage.setMinHeight(820);
+        statisticsStage.show();
+    }
+
+    @FXML
+    private void onCreatePlan() {
+        plannerResultArea.setText("L'interface est prête. Le calcul automatique du planning sera ajouté dans une prochaine étape.");
+    }
+
+    private void linkGradeInputs(TextField percentageField, TextField letterField) {
+        AtomicBoolean syncing = new AtomicBoolean();
+        percentageField.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (syncing.get()) {
+                return;
+            }
+            Double percentage = parsePercentage(newValue);
+            if (percentage != null) {
+                syncing.set(true);
+                letterField.setText(letterForPercentage(percentage));
+                syncing.set(false);
+            }
+        });
+        letterField.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (syncing.get()) {
+                return;
+            }
+            Integer percentage = percentageForLetter(newValue);
+            if (percentage != null) {
+                syncing.set(true);
+                percentageField.setText(Integer.toString(percentage));
+                letterField.setText(letterForPercentage(percentage));
+                syncing.set(false);
+            }
+        });
+    }
+
+    private void updateAssignmentCount() {
+        long configuredCount = assignmentCards.stream().filter(card -> card.configured).count();
+        assignmentCountLabel.setText(configuredCount + (configuredCount == 1 ? " remise configurée / " : " remises configurées / ")
+                + assignmentCards.size());
+    }
+
+    private static Double parsePercentage(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        String normalized = text.trim().replace("%", "").replace(',', '.');
+        try {
+            double value = Double.parseDouble(normalized);
+            return Double.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private static Integer percentageForLetter(String text) {
+        if (text == null) {
+            return null;
+        }
+        return switch (text.trim().toUpperCase(Locale.ROOT)) {
+            case "A" -> 90;
+            case "B" -> 80;
+            case "C" -> 70;
+            case "D" -> 60;
+            case "F" -> 50;
+            default -> null;
+        };
+    }
+
+    private static String letterForPercentage(double percentage) {
+        if (percentage >= 90) {
+            return "A";
+        }
+        if (percentage >= 80) {
+            return "B";
+        }
+        if (percentage >= 70) {
+            return "C";
+        }
+        if (percentage >= 60) {
+            return "D";
+        }
+        return "F";
+    }
+
+    private static String formatNumber(double value) {
+        return new DecimalFormat("0.##", DecimalFormatSymbols.getInstance(Locale.FRENCH)).format(value);
+    }
+
+    private record AssignmentInfo(String title, String course, String dueLabel, int weightPercent) {
+    }
+
+    private final class AssignmentCard {
+        private final AssignmentInfo info;
+        private final VBox root = new VBox(9);
+        private final VBox editor = new VBox(10);
+        private final Label statusLabel = new Label("À configurer");
+        private final Slider estimatedTimeSlider = new Slider(0.25, 8, 1);
+        private final Slider progressSlider = new Slider(0, 100, 0);
+        private boolean configured;
+        private double estimatedHours = 1;
+        private int progressPercent;
+
+        private AssignmentCard(AssignmentInfo info) {
+            this.info = info;
+            root.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 10px;");
+
+            Label titleLabel = new Label(info.title());
+            titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #29364d;");
+            Label courseLabel = new Label(info.course() + "  ·  " + info.dueLabel());
+            courseLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #8994a8;");
+            VBox titleBox = new VBox(4, titleLabel, courseLabel);
+            HBox.setHgrow(titleBox, Priority.ALWAYS);
+            Label weightLabel = new Label(info.weightPercent() + " % de la note");
+            weightLabel.setStyle("-fx-background-color: #eef0ff; -fx-background-radius: 10px; -fx-padding: 6px 9px; -fx-text-fill: #5363d8; -fx-font-size: 11px; -fx-font-weight: bold;");
+            statusLabel.setStyle("-fx-background-color: #fff0e8; -fx-background-radius: 10px; -fx-padding: 6px 9px; -fx-text-fill: #d97742; -fx-font-size: 11px;");
+
+            Button toggleButton = new Button();
+            toggleButton.setGraphic(new HBox(12, titleBox, weightLabel, statusLabel));
+            toggleButton.setAlignment(Pos.CENTER_LEFT);
+            toggleButton.setMaxWidth(Double.MAX_VALUE);
+            toggleButton.setStyle("-fx-background-color: transparent; -fx-padding: 3px; -fx-cursor: hand;");
+            toggleButton.setOnAction(event -> setEditorVisible(!editor.isVisible()));
+
+            configureSlider(estimatedTimeSlider, 1, 3, 0.25);
+            configureSlider(progressSlider, 25, 4, 5);
+            Label estimateValue = new Label(formatNumber(estimatedTimeSlider.getValue()) + " h");
+            Label progressValue = new Label("0 %");
+            estimatedTimeSlider.valueProperty().addListener((observable, oldValue, newValue) ->
+                    estimateValue.setText(formatNumber(newValue.doubleValue()) + " h"));
+            progressSlider.valueProperty().addListener((observable, oldValue, newValue) ->
+                    progressValue.setText(Math.round(newValue.doubleValue()) + " %"));
+
+            editor.setStyle("-fx-background-color: white; -fx-background-radius: 8px; -fx-padding: 12px;");
+            editor.getChildren().addAll(
+                    createSliderRow("Temps estimé", estimateValue), estimatedTimeSlider,
+                    createSliderRow("Avancement du travail", progressValue), progressSlider
+            );
+            Button saveButton = new Button("Enregistrer la remise");
+            saveButton.setStyle("-fx-background-color: #5363d8; -fx-background-radius: 7px; -fx-padding: 8px 12px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
+            saveButton.setOnAction(event -> saveConfiguration());
+            editor.getChildren().add(saveButton);
+            setEditorVisible(false);
+            root.getChildren().addAll(toggleButton, editor);
+        }
+
+        private HBox createSliderRow(String title, Label value) {
+            Label titleLabel = new Label(title);
+            titleLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #526078;");
+            value.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #5363d8;");
+            HBox row = new HBox(titleLabel, value);
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.setSpacing(8);
+            HBox.setHgrow(titleLabel, Priority.ALWAYS);
+            return row;
+        }
+
+        private void saveConfiguration() {
+            estimatedHours = estimatedTimeSlider.getValue();
+            progressPercent = (int) Math.round(progressSlider.getValue());
+            configured = true;
+            statusLabel.setText("Configurée · " + formatNumber(estimatedHours) + " h · " + progressPercent + " % fait");
+            statusLabel.setStyle("-fx-background-color: #e6f7ed; -fx-background-radius: 10px; -fx-padding: 6px 9px; -fx-text-fill: #27834b; -fx-font-size: 11px;");
+            setEditorVisible(false);
+            updateAssignmentCount();
+        }
+
+        private void setEditorVisible(boolean visible) {
+            editor.setVisible(visible);
+            editor.setManaged(visible);
+        }
+
+        private void configureSlider(Slider slider, double majorTick, int minorTickCount, double blockIncrement) {
+            slider.setMajorTickUnit(majorTick);
+            slider.setMinorTickCount(minorTickCount);
+            slider.setBlockIncrement(blockIncrement);
+            slider.setSnapToTicks(true);
+            slider.setShowTickMarks(true);
+            slider.setShowTickLabels(false);
+        }
     }
 }
