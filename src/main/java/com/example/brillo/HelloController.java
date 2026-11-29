@@ -30,6 +30,7 @@ import java.nio.file.Files;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -130,26 +131,25 @@ public class HelloController {
         cours = api.getListeCours("A26", s -> {});
 
         assignmentCards.clear();
-        assignmentsContainer.getChildren().clear();
 
         for (Cours matiere : cours) {
 
-            List<Evaluation> evaluations =
-                    api.getListeEvaluations(matiere.getId(), matiere.getNom(), s -> {});
-
-            for (Evaluation evaluation : evaluations) {
-
-                matiere.ajouterRemise(evaluation);
+            for (Evaluation evaluation : matiere.getEvaluations()) {
+                if (evaluation.estTerminee() || evaluation.estEnRetard()) {
+                    continue;
+                }
 
                 AssignmentCard card = new AssignmentCard(
                         evaluation,
                         matiere.getNom());
 
                 assignmentCards.add(card);
-                assignmentsContainer.getChildren().add(card.root);
             }
         }
 
+        assignmentCards.sort(Comparator.comparing(card -> card.info.getDateEvaluation()));
+        assignmentsContainer.getChildren().setAll(
+                assignmentCards.stream().map(card -> card.root).toList());
         updateAssignmentCount();
     }
 
@@ -182,18 +182,10 @@ public class HelloController {
     private void onCreatePlan() {
 
         try {
-            double heures = Double.parseDouble(
-                    availableTimeField.getText().replace(',', '.'));
+            int minutes = parseAvailableMinutes(availableTimeField.getText());
 
             int nombreMatieres = Integer.parseInt(
                     courseCountField.getText());
-
-            if (!Double.isFinite(heures) || heures < 0 || heures > 24) {
-                throw new IllegalArgumentException(
-                        "Le temps disponible doit être compris entre 0 et 24 heures.");
-            }
-
-            int minutes = (int) Math.round(heures * 60);
 
             LocalDate aujourdHui = LocalDate.now();
 
@@ -316,6 +308,9 @@ public class HelloController {
         long configuredCount = assignmentCards.stream()
                 .filter(card -> card.info.estConfiguree())
                 .count();
+        int total = assignmentCards.size();
+        assignmentCountLabel.setText(total + (total > 1 ? " évaluations" : " évaluation")
+                + " · " + configuredCount + (configuredCount > 1 ? " configurées" : " configurée"));
     }
 
 
@@ -421,7 +416,31 @@ public class HelloController {
             return heures + " h";
         }
 
-        return heures + " h " + reste;
+        return heures + " h " + reste + " min";
+    }
+
+    private static int parseAvailableMinutes(String text) {
+        String duration = text.strip().toLowerCase(Locale.ROOT);
+        double hours;
+        if (duration.matches("[0-9]{1,2}\\s*h(\\s*[0-9]{1,2}(\\s*(min|minutes?))?)?")) {
+            String[] parts = duration.split("h", 2);
+            String minuteText = parts[1].replaceFirst("\\s*(min|minutes?)$", "").strip();
+            int minutes = minuteText.isEmpty() ? 0 : Integer.parseInt(minuteText);
+            if (minutes >= 60) {
+                throw new IllegalArgumentException("Les minutes doivent être comprises entre 0 et 59.");
+            }
+            hours = Integer.parseInt(parts[0].strip()) + minutes / 60.0;
+        } else {
+            try {
+                hours = Double.parseDouble(duration.replace(',', '.'));
+            } catch (NumberFormatException exception) {
+                throw new IllegalArgumentException("Saisissez une durée comme 4 h 30 min.", exception);
+            }
+        }
+        if (!Double.isFinite(hours) || hours < 0 || hours > 24) {
+            throw new IllegalArgumentException("Le temps disponible doit être compris entre 0 et 24 heures.");
+        }
+        return (int) Math.round(hours * 60);
     }
 
 
@@ -433,9 +452,8 @@ public class HelloController {
                                 "EEEE d MMMM yyyy",
                                 Locale.FRENCH)));
 
-        // Temps réellement planifié
         availableTimeLabel.setText(
-                formatDuration(planning.calculerTempsTotal()));
+                formatDuration(preferences.getTempsDisponible(planning.getDateDebut().getDayOfWeek())));
 
         // Nombre de matières réellement sélectionnées
         long nombreCours = planning.getSeances().stream()
@@ -541,11 +559,8 @@ public class HelloController {
         private final VBox root = new VBox(9);
         private final VBox editor = new VBox(10);
         private final Label statusLabel = new Label("À configurer");
-        private final Slider estimatedTimeSlider = new Slider(0.25, 8, 1);
+        private final Slider estimatedTimeSlider = new Slider(15, 480, 60);
         private final Slider progressSlider = new Slider(0, 100, 0);
-        private boolean configured;
-        private double estimatedHours = 1;
-        private int progressPercent;
 
         private AssignmentCard(Evaluation info, String nomCourse) {
             this.info = info;
@@ -568,12 +583,12 @@ public class HelloController {
             toggleButton.setStyle("-fx-background-color: transparent; -fx-padding: 3px; -fx-cursor: hand;");
             toggleButton.setOnAction(event -> setEditorVisible(!editor.isVisible()));
 
-            configureSlider(estimatedTimeSlider, 1, 3, 0.25);
-            configureSlider(progressSlider, 25, 4, 5);
-            Label estimateValue = new Label(formatNumber(estimatedTimeSlider.getValue()) + " h");
+            configureSlider(estimatedTimeSlider, 60, 3, 15);
+            configureSlider(progressSlider, 20, 1, 10);
+            Label estimateValue = new Label(formatDuration((int) estimatedTimeSlider.getValue()));
             Label progressValue = new Label("0 %");
             estimatedTimeSlider.valueProperty().addListener((observable, oldValue, newValue) ->
-                    estimateValue.setText(formatNumber(newValue.doubleValue()) + " h"));
+                    estimateValue.setText(formatDuration((int) Math.round(newValue.doubleValue()))));
             progressSlider.valueProperty().addListener((observable, oldValue, newValue) ->
                     progressValue.setText(Math.round(newValue.doubleValue()) + " %"));
 
@@ -603,20 +618,16 @@ public class HelloController {
 
         private void saveConfiguration() {
 
-            estimatedHours = estimatedTimeSlider.getValue();
-
-            progressPercent =
-                    (int) Math.round(progressSlider.getValue());
-
-            int minutes = (int) Math.round(estimatedHours * 60);
+            int minutes = (int) Math.round(estimatedTimeSlider.getValue());
+            int progressPercent = (int) Math.round(progressSlider.getValue());
 
             // Configuration dans le domaine
             info.configurer(minutes, progressPercent);
 
             statusLabel.setText(
                     "Configurée · "
-                            + formatNumber(estimatedHours)
-                            + " h · "
+                            + formatDuration(minutes)
+                            + " · "
                             + progressPercent
                             + " % fait");
 
@@ -637,6 +648,8 @@ public class HelloController {
         }
 
         private void configureSlider(Slider slider, double majorTick, int minorTickCount, double blockIncrement) {
+            slider.setPrefWidth(240);
+            slider.setMaxWidth(240);
             slider.setMajorTickUnit(majorTick);
             slider.setMinorTickCount(minorTickCount);
             slider.setBlockIncrement(blockIncrement);
