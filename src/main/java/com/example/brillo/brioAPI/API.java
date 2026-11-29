@@ -120,7 +120,7 @@ public class API {
                 continue;
             }
             try {
-                if (evaluationDate(element) == null) {
+                if (evaluationDates(element).end() == null) {
                     throw new IllegalArgumentException("L'évaluation « " + element.titre()
                             + " » ne possède aucune date de fin.");
                 }
@@ -141,16 +141,17 @@ public class API {
         if (element == null) {
             throw new IllegalArgumentException("L'évaluation ne peut pas être nulle.");
         }
-        OffsetDateTime date = evaluationDate(element);
+        EvaluationDates dates = evaluationDates(element);
         double ponderation = element.ponderation() == null ? 0 : element.ponderation().valeur();
         return new Evaluation(element.idEvaluation(), element.titre(),
-                date == null ? null : date.toLocalDateTime(), ponderation);
+                dates.start() == null ? null : dates.start().toLocalDateTime(),
+                dates.end() == null ? null : dates.end().toLocalDateTime(), ponderation);
     }
 
-    private static OffsetDateTime evaluationDate(ListeEvaluations.Element element) {
+    private static EvaluationDates evaluationDates(ListeEvaluations.Element element) {
         ListeEvaluations.PeriodeEvaluation periode = element.periodeDisponibiliteEffective();
         if (periode != null && periode.horodateFin() != null) {
-            return periode.horodateFin();
+            return new EvaluationDates(periode.horodateDebut(), periode.horodateFin());
         }
 
         if (element.parametresEvaluationGroupe() != null) {
@@ -158,17 +159,20 @@ public class API {
                 if (groupe == null) {
                     continue;
                 }
-                if (groupe.horodateRemise() != null) {
-                    return groupe.horodateRemise();
-                }
                 ListeEvaluations.PeriodeEvaluation periodeGroupe = groupe.periodeEvaluation();
                 if (periodeGroupe != null && periodeGroupe.horodateFin() != null) {
-                    return periodeGroupe.horodateFin();
+                    return new EvaluationDates(periodeGroupe.horodateDebut(), periodeGroupe.horodateFin());
+                }
+                if (groupe.horodateRemise() != null) {
+                    return new EvaluationDates(null, groupe.horodateRemise());
                 }
             }
         }
 
-        return null;
+        return new EvaluationDates(null, null);
+    }
+
+    private record EvaluationDates(OffsetDateTime start, OffsetDateTime end) {
     }
 
 
