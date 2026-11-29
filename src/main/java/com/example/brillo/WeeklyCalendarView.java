@@ -9,6 +9,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
@@ -30,6 +31,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.function.Consumer;
 
@@ -37,7 +39,7 @@ public final class WeeklyCalendarView extends VBox {
     private static final int START_HOUR = 8;
     private static final int END_HOUR = 22;
     private static final int HOURS_PER_DAY = END_HOUR - START_HOUR;
-    private static final double MIN_HOUR_HEIGHT = 36.0;
+    private static final double MIN_HOUR_HEIGHT = 48.0;
     private static final double EVENT_HEIGHT = 58.0;
     private static final double TIME_AXIS_WIDTH = 54.0;
     private static final DateTimeFormatter DAY_FORMAT =
@@ -50,6 +52,7 @@ public final class WeeklyCalendarView extends VBox {
 
     private final List<CalendarEntry> entries;
     private final List<PeriodeDisponibilite> disponibilites = new ArrayList<>();
+    private Map<PeriodeDisponibilite, LibellePlanning> libellesPlanning = Map.of();
     private final Consumer<List<PeriodeDisponibilite>> availabilityListener;
     private final Label weekLabel = new Label();
     private final Label availabilityInfo = new Label(
@@ -209,6 +212,7 @@ public final class WeeklyCalendarView extends VBox {
             column.getChildren().add(hourLine);
         }
 
+        List<Label> libellesPlanifies = new ArrayList<>();
         for (PeriodeDisponibilite periode : disponibilites) {
             if (periode.debut().toLocalDate().equals(date)) {
                 Rectangle selection = createAvailabilityRectangle(column, periode.debut(), periode.fin());
@@ -217,6 +221,20 @@ public final class WeeklyCalendarView extends VBox {
                 Tooltip.install(selection, new Tooltip("Disponible : "
                         + periode.debut().format(TIME_FORMAT) + " – " + periode.fin().format(TIME_FORMAT)));
                 column.getChildren().add(selection);
+                LibellePlanning texte = libellesPlanning.get(periode);
+                if (texte != null) {
+                    Label libelle = new Label(texte.resume());
+                    libelle.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #203f70;");
+                    libelle.setTooltip(new Tooltip(texte.detail()));
+                    libelle.setTextOverrun(OverrunStyle.CENTER_ELLIPSIS);
+                    libelle.setMinSize(0, 0);
+                    libelle.setLayoutX(6.0);
+                    libelle.layoutYProperty().bind(selection.layoutYProperty());
+                    libelle.prefHeightProperty().bind(selection.heightProperty());
+                    libelle.prefWidthProperty().bind(Bindings.max(0.0, selection.widthProperty().subtract(8.0)));
+                    libelle.setAlignment(Pos.CENTER_LEFT);
+                    libellesPlanifies.add(libelle);
+                }
             }
         }
 
@@ -256,6 +274,7 @@ public final class WeeklyCalendarView extends VBox {
             card.maxHeightProperty().bind(hourHeight.multiply(segment.heightHours()));
             column.getChildren().add(card);
         }
+        column.getChildren().addAll(libellesPlanifies);
         installSelectionHandlers(column, date);
         return column;
     }
@@ -338,6 +357,17 @@ public final class WeeklyCalendarView extends VBox {
         rectangle.setMouseTransparent(true);
         return rectangle;
     }
+
+    List<PeriodeDisponibilite> getDisponibilites() {
+        return List.copyOf(disponibilites);
+    }
+
+    void afficherLibellesPlanning(Map<PeriodeDisponibilite, LibellePlanning> libelles) {
+        libellesPlanning = Map.copyOf(libelles);
+        showWeek(weekStart);
+    }
+
+    record LibellePlanning(String resume, String detail) {}
 
     private boolean isSelected(LocalDate date, int slot) {
         LocalDateTime time = date.atTime(START_HOUR, 0).plusMinutes(slot * 15L);

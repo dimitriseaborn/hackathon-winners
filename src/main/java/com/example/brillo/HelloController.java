@@ -5,7 +5,9 @@ import com.example.brillo.brioAPI.EchelleCoteConverter;
 import com.example.brillo.brioAPI.dto.EchelleCote;
 import com.example.brillo.brioAPI.dto.ListeSession;
 import com.example.brillo.domaine.Cours;
+import com.example.brillo.domaine.CreneauEtude;
 import com.example.brillo.domaine.Evaluation;
+import com.example.brillo.domaine.PeriodeDisponibilite;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -42,9 +44,13 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.StringJoiner;
 
 import com.example.brillo.domaine.PreferencesUtilisateur;
 
@@ -69,6 +75,7 @@ public class HelloController {
     );
     private PreferencesUtilisateur preferences;
     private List<Cours> cours = new ArrayList<>();
+    private WeeklyCalendarView calendrier;
 
     private final Planificateur planificateur =
             new Planificateur();
@@ -148,7 +155,8 @@ public class HelloController {
         dashboardTabContent.getChildren().setAll(dashboardSections);
 
         Tab dashboardTab = new Tab("Tableau de bord", dashboardTabContent);
-        Tab calendarTab = new Tab("Calendrier", new WeeklyCalendarView(cours));
+        calendrier = new WeeklyCalendarView(cours, this::actualiserPlanningCalendrier);
+        Tab calendarTab = new Tab("Calendrier", calendrier);
         dashboardTab.setClosable(false);
         calendarTab.setClosable(false);
 
@@ -514,6 +522,34 @@ public class HelloController {
         return card;
     }
 
+    private void actualiserPlanningCalendrier(List<PeriodeDisponibilite> disponibilites) {
+        List<CreneauEtude> creneaux = disponibilites.stream()
+                .map(periode -> new CreneauEtude(periode.debut(), periode.fin()))
+                .toList();
+        var planningParCreneau = planificateur.genererPlanningParCreneaux(cours, creneaux);
+        Map<PeriodeDisponibilite, WeeklyCalendarView.LibellePlanning> libelles = new HashMap<>();
+        planningParCreneau.forEach((creneau, seances) -> {
+            PeriodeDisponibilite periode = new PeriodeDisponibilite(creneau.debut(), creneau.fin());
+            if (seances.isEmpty()) {
+                String message = "Aucune évaluation configurée";
+                libelles.put(periode, new WeeklyCalendarView.LibellePlanning(message, message));
+                return;
+            }
+
+            String duree = formatDuration(seances.stream().mapToInt(SeanceEtude::getDuree).sum());
+            Map<Cours, Integer> minutesParCours = new LinkedHashMap<>();
+            for (SeanceEtude seance : seances) {
+                minutesParCours.merge(seance.getCours(), seance.getDuree(), Integer::sum);
+            }
+            StringJoiner lignes = new StringJoiner("\n");
+            minutesParCours.forEach((matiere, minutes) -> lignes.add(
+                    matiere.getNom() + " = " + formatDuration(minutes)));
+            libelles.put(periode, new WeeklyCalendarView.LibellePlanning(
+                    lignes.toString(), duree + " à étudier\n" + lignes));
+        });
+        calendrier.afficherLibellesPlanning(libelles);
+    }
+
     private String formatDuration(int minutes) {
 
         int heures = minutes / 60;
@@ -720,6 +756,9 @@ public class HelloController {
 
             setEditorVisible(false);
             updateAssignmentCount();
+            if (calendrier != null && !calendrier.getDisponibilites().isEmpty()) {
+                actualiserPlanningCalendrier(calendrier.getDisponibilites());
+            }
         }
 
         private void setEditorVisible(boolean visible) {
