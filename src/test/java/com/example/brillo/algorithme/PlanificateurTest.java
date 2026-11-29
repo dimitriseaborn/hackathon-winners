@@ -20,6 +20,39 @@ class PlanificateurTest {
     private final Planificateur planificateur = new Planificateur();
 
     @Test
+    void planifieLaRemiseLaPlusPondereeAvantUnLaboPlusUrgent() {
+        Cours cours = creerCours("LOG", 15, debut.plusDays(10));
+        Evaluation partiel = cours.getEvaluations().getFirst();
+        partiel.setPonderation(35);
+        Evaluation labo = new Evaluation("LAB8", "Labo 8", debut.plusMinutes(45), 5);
+        labo.configurer(15, 0);
+        cours.ajouterRemise(labo);
+        CreneauEtude creneau = creneau(0, 30);
+
+        var blocs = planificateur.genererPlanningParCreneaux(List.of(cours), List.of(creneau)).get(creneau);
+
+        assertEquals(List.of(partiel, labo), blocs.stream().map(SeanceEtude::getRemise).toList());
+    }
+
+    @Test
+    void departageLesRemisesDeMemePonderationSelonLaNoteVisee() {
+        LocalDateTime echeance = debut.plusDays(2);
+        Cours maths = creerCours("MAT", 30, echeance);
+        Cours biologie = creerCours("BIO", 30, echeance);
+        maths.setNoteEsperee(80);
+        biologie.setNoteEsperee(75);
+        CreneauEtude creneau = creneau(0, 15);
+        List<Cours> cours = List.of(maths, biologie);
+
+        var avant = planificateur.genererPlanningParCreneaux(cours, List.of(creneau));
+        biologie.setNoteEsperee(90);
+        var apres = planificateur.genererPlanningParCreneaux(cours, List.of(creneau));
+
+        assertEquals(maths, avant.get(creneau).getFirst().getCours());
+        assertEquals(biologie, apres.get(creneau).getFirst().getCours());
+    }
+
+    @Test
     void insertionRecalculeLesCreneauxSuivantsSansModifierLaProgression() {
         Cours cours = creerCours("MAT", 60, debut.plusDays(1));
         CreneauEtude matin = creneau(0, 15);

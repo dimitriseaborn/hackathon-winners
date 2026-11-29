@@ -124,6 +124,7 @@ public class Planificateur {
         int minutesEcoulees = 0;
         while (minutesEcoulees < minutes) {
             Evaluation meilleureEvaluation = null;
+            double meilleurePonderation = -1;
             double meilleurePriorite = -1;
             int meilleureDuree = 0;
             LocalDateTime reference = dateReference.apply(minutesEcoulees);
@@ -145,7 +146,10 @@ public class Planificateur {
                 double priorite = calculateurPriorite.calculerPriorite(
                         cours, evaluation, reference, tempsRestant,
                         disponibiliteAvantEcheance.applyAsInt(evaluation, disponibles));
-                if (priorite > meilleurePriorite) {
+                double ponderation = evaluation.getPonderation();
+                if (ponderation > meilleurePonderation
+                        || (ponderation == meilleurePonderation && priorite > meilleurePriorite)) {
+                    meilleurePonderation = ponderation;
                     meilleurePriorite = priorite;
                     meilleureEvaluation = evaluation;
                     meilleureDuree = duree;

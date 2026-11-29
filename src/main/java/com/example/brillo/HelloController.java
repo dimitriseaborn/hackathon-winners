@@ -167,13 +167,15 @@ public class HelloController {
         }
         courseLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #29364d;");
 
-        TextField percentageGoal = new TextField("85");
+        int objectifInitial = 85;
+        course.setNoteEsperee(objectifInitial);
+        TextField percentageGoal = new TextField(Integer.toString(objectifInitial));
         percentageGoal.setPrefWidth(70.0);
         percentageGoal.setAlignment(Pos.CENTER);
         TextField letterGoal = new TextField();
         letterGoal.setPrefWidth(58.0);
         letterGoal.setAlignment(Pos.CENTER);
-        String initialCote = EchelleCoteConverter.cotePourcentage(echelle, course.getCodeCours(), 85);
+        String initialCote = EchelleCoteConverter.cotePourcentage(echelle, course.getCodeCours(), objectifInitial);
         if (initialCote != null) {
             letterGoal.setText(initialCote);
         }
@@ -181,7 +183,7 @@ public class HelloController {
                 + "-fx-border-color: #e5e9f1; -fx-background-color: white;";
         percentageGoal.setStyle(champStyle);
         letterGoal.setStyle(champStyle);
-        linkGradeInputs(percentageGoal, letterGoal, echelle, course.getCodeCours());
+        linkGradeInputs(percentageGoal, letterGoal, echelle, course);
 
         HBox gradeInputs = new HBox(8.0, percentageGoal, letterGoal);
         HBox row = new HBox(10.0, courseLabel, gradeInputs);
@@ -327,7 +329,8 @@ public class HelloController {
     }
 
     private void linkGradeInputs(TextField percentageField, TextField letterField, EchelleCote echelle,
-                                 String codeCours) {
+                                 Cours course) {
+        String codeCours = course.getCodeCours();
         boolean[] syncing = {false};
         percentageField.textProperty().addListener((observable, oldValue, newValue) -> {
             if (syncing[0]) {
@@ -339,6 +342,10 @@ public class HelloController {
             syncing[0] = true;
             letterField.setText(cote == null ? "" : cote);
             syncing[0] = false;
+            if (percentage != null) {
+                course.setNoteEsperee(percentage);
+                actualiserPlanningCalendrier();
+            }
         });
         letterField.textProperty().addListener((observable, oldValue, newValue) -> {
             if (syncing[0]) {
@@ -351,6 +358,8 @@ public class HelloController {
                 String cote = EchelleCoteConverter.cotePourcentage(echelle, codeCours, percentage);
                 letterField.setText(cote == null ? "" : cote);
                 syncing[0] = false;
+                course.setNoteEsperee(percentage);
+                actualiserPlanningCalendrier();
             }
         });
     }
@@ -360,6 +369,16 @@ public class HelloController {
         assignmentCountLabel.setText(total + (total != 1 ? " évaluations" : " évaluation"));
     }
 
+
+    private void actualiserPlanningCalendrier() {
+        if (calendrier == null) {
+            return;
+        }
+        List<PeriodeDisponibilite> disponibilites = calendrier.getDisponibilites();
+        if (!disponibilites.isEmpty()) {
+            actualiserPlanningCalendrier(disponibilites);
+        }
+    }
 
     private void actualiserPlanningCalendrier(List<PeriodeDisponibilite> disponibilites) {
         List<CreneauEtude> creneaux = disponibilites.stream()
@@ -376,13 +395,16 @@ public class HelloController {
             }
 
             String duree = formatDuration(seances.stream().mapToInt(SeanceEtude::getDuree).sum());
-            Map<Cours, Integer> minutesParCours = new LinkedHashMap<>();
+            record TravailPlanifie(Cours cours, Evaluation evaluation) {}
+            Map<TravailPlanifie, Integer> minutesParTravail = new LinkedHashMap<>();
             for (SeanceEtude seance : seances) {
-                minutesParCours.merge(seance.getCours(), seance.getDuree(), Integer::sum);
+                TravailPlanifie travail = new TravailPlanifie(seance.getCours(), seance.getRemise());
+                minutesParTravail.merge(travail, seance.getDuree(), Integer::sum);
             }
             StringJoiner lignes = new StringJoiner("\n");
-            minutesParCours.forEach((matiere, minutes) -> lignes.add(
-                    matiere.getNom() + " = " + formatDuration(minutes)));
+            minutesParTravail.forEach((travail, minutes) -> lignes.add(
+                    travail.evaluation().getNom() + " · " + travail.cours().getNom()
+                            + " · " + formatDuration(minutes)));
             libelles.put(periode, new WeeklyCalendarView.LibellePlanning(
                     lignes.toString(), duree + " à étudier\n" + lignes));
         });
@@ -452,11 +474,11 @@ public class HelloController {
 
             String inputStyle = "-fx-background-radius: 8px; -fx-border-radius: 8px; "
                     + "-fx-border-color: #e5e9f1; -fx-background-color: white;";
-            estimatedTimeField.setPromptText("0,25 à 8");
+            estimatedTimeField.setPromptText("ex. 10");
             estimatedTimeField.setPrefWidth(100.0);
             estimatedTimeField.setStyle(inputStyle);
             estimatedTimeField.setTextFormatter(new TextFormatter<>(change ->
-                    change.getControlNewText().matches("\\d{0,2}([.,]\\d{0,2})?") ? change : null));
+                    change.getControlNewText().matches("\\d*([.,]\\d{0,2})?") ? change : null));
             progressPercentField.setPromptText("0 à 100");
             progressPercentField.setPrefWidth(100.0);
             progressPercentField.setStyle(inputStyle);
@@ -508,9 +530,7 @@ public class HelloController {
             updateTitleStyle();
             setEditorVisible(false);
             updateAssignmentCount();
-            if (calendrier != null && !calendrier.getDisponibilites().isEmpty()) {
-                actualiserPlanningCalendrier(calendrier.getDisponibilites());
-            }
+            actualiserPlanningCalendrier();
         }
 
         private void showValidationMessage(String message) {
@@ -533,7 +553,7 @@ public class HelloController {
 
     static int parseEstimatedMinutes(String text) {
         if (text == null || text.isBlank()) {
-            throw new IllegalArgumentException("Saisissez un temps estimé entre 0,25 et 8 heures.");
+            throw new IllegalArgumentException("Saisissez le temps estimé en heures.");
         }
 
         double hours;
@@ -543,10 +563,14 @@ public class HelloController {
             throw new IllegalArgumentException("Saisissez un temps estimé valide en heures.", exception);
         }
 
-        if (!Double.isFinite(hours) || hours < 0.25 || hours > 8) {
-            throw new IllegalArgumentException("Le temps estimé doit être compris entre 0,25 et 8 heures.");
+        if (!Double.isFinite(hours) || hours < 0.25) {
+            throw new IllegalArgumentException("Le temps estimé doit être d'au moins 15 minutes.");
         }
-        return (int) Math.round(hours * 60);
+        long minutes = Math.round(hours * 60);
+        if (minutes > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Le temps estimé dépasse la capacité de stockage.");
+        }
+        return (int) minutes;
     }
 
     public API getApi() {

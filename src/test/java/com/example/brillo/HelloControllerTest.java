@@ -17,9 +17,10 @@ class HelloControllerTest {
     }
 
     @Test
-    void acceptsMinimumAndMaximumEstimate() {
+    void acceptsMinimumAndEstimatesAboveTheFormerLimit() {
         assertEquals(15, HelloController.parseEstimatedMinutes("0,25"));
-        assertEquals(480, HelloController.parseEstimatedMinutes("8"));
+        assertEquals(600, HelloController.parseEstimatedMinutes("10"));
+        assertEquals(7200, HelloController.parseEstimatedMinutes("120"));
     }
 
     @Test
@@ -27,7 +28,7 @@ class HelloControllerTest {
         assertThrows(IllegalArgumentException.class,
                 () -> HelloController.parseEstimatedMinutes("0,24"));
         assertThrows(IllegalArgumentException.class,
-                () -> HelloController.parseEstimatedMinutes("8,01"));
+                () -> HelloController.parseEstimatedMinutes("100000000"));
     }
 
     @Test
