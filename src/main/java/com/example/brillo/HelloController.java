@@ -1,6 +1,7 @@
 package com.example.brillo;
 
 import com.example.brillo.brioAPI.API;
+import com.example.brillo.brioAPI.dto.ListeSession;
 import com.example.brillo.domaine.Cours;
 import com.example.brillo.domaine.Evaluation;
 import javafx.fxml.FXMLLoader;
@@ -9,10 +10,13 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
-import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -111,6 +115,8 @@ public class HelloController {
     private Label availableTimeLabel;
     @FXML
     private Label plannedCoursesLabel;
+    @FXML
+    private Label greetingLabel;
 
     private final List<AssignmentCard> assignmentCards = new ArrayList<>();
 
@@ -222,30 +228,37 @@ public class HelloController {
             return;
         }
 
-        TextInputDialog sessionDialog = new TextInputDialog();
-        sessionDialog.setTitle("Exporter le calendrier");
-        sessionDialog.setHeaderText("Choisissez la session Brio à exporter");
-        sessionDialog.setContentText("Code de session :");
-        Optional<String> session = sessionDialog.showAndWait()
-                .map(String::trim)
-                .filter(value -> !value.isBlank());
-        if (session.isEmpty()) {
-            return;
-        }
-
-        FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Enregistrer le calendrier");
-        fileChooser.setInitialFileName("evaluations.ics");
-        fileChooser.getExtensionFilters().add(
-                new FileChooser.ExtensionFilter("Fichier calendrier iCalendar (*.ics)", "*.ics"));
-        File file = fileChooser.showSaveDialog(assignmentsContainer.getScene().getWindow());
-        if (file == null) {
-            return;
-        }
-
         try {
+            ListeSession sessionsResponse = api.getSessions();
+            List<ListeSession.Element> sessions = sessionsResponse == null || sessionsResponse.elements() == null
+                    ? List.of()
+                    : sessionsResponse.elements().stream()
+                            .filter(session -> session != null
+                                    && session.nomSession() != null && !session.nomSession().isBlank()
+                                    && session.codeSession() != null && !session.codeSession().isBlank())
+                            .toList();
+            if (sessions.isEmpty()) {
+                showExportError("Aucune session Brio n'est disponible pour l'exportation.");
+                return;
+            }
+
+            Optional<ListeSession.Element> selectedSession = promptForSession(sessions);
+            if (selectedSession.isEmpty()) {
+                return;
+            }
+
+            FileChooser fileChooser = new FileChooser();
+            fileChooser.setTitle("Enregistrer le calendrier");
+            fileChooser.setInitialFileName("evaluations.ics");
+            fileChooser.getExtensionFilters().add(
+                    new FileChooser.ExtensionFilter("Fichier calendrier iCalendar (*.ics)", "*.ics"));
+            File file = fileChooser.showSaveDialog(assignmentsContainer.getScene().getWindow());
+            if (file == null) {
+                return;
+            }
+
             List<String> warnings = new ArrayList<>();
-            List<Cours> cours = api.getListeCours(session.get(), warnings::add);
+            List<Cours> cours = api.getListeCours(selectedSession.get().codeSession(), warnings::add);
             List<Evaluation> evaluations = cours.stream()
                     .flatMap(cour -> cour.getEvaluations().stream())
                     .toList();
@@ -265,6 +278,35 @@ public class HelloController {
             showExportError("Impossible de récupérer les évaluations ou d'enregistrer le calendrier : "
                     + exception.getMessage());
         }
+    }
+
+    private Optional<ListeSession.Element> promptForSession(List<ListeSession.Element> sessions) {
+        ComboBox<ListeSession.Element> sessionSelector = new ComboBox<>();
+        sessionSelector.getItems().setAll(sessions);
+        sessionSelector.setPrefWidth(320);
+        sessionSelector.setCellFactory(list -> new ListCell<>() {
+            @Override
+            protected void updateItem(ListeSession.Element session, boolean empty) {
+                super.updateItem(session, empty);
+                setText(empty || session == null ? null : session.nomSession());
+            }
+        });
+        sessionSelector.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(ListeSession.Element session, boolean empty) {
+                super.updateItem(session, empty);
+                setText(empty || session == null ? null : session.nomSession());
+            }
+        });
+        sessionSelector.getSelectionModel().selectFirst();
+
+        Dialog<ListeSession.Element> dialog = new Dialog<>();
+        dialog.setTitle("Exporter le calendrier");
+        dialog.setHeaderText("Choisissez la session Brio à exporter");
+        dialog.getDialogPane().setContent(sessionSelector);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.setResultConverter(button -> button == ButtonType.OK ? sessionSelector.getValue() : null);
+        return dialog.showAndWait();
     }
 
     private void showExportError(String message) {
@@ -664,5 +706,6 @@ public class HelloController {
 
     public void setApi(API api) {
         this.api = api;
+        greetingLabel.setText("Bonjour, " + api.getUserInfo().name() + " 👋");
     }
 }
