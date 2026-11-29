@@ -8,19 +8,19 @@ public class Evaluation {
 
     private final String id;
     private String nom;
-    private LocalDateTime dateRemise;
+    private LocalDateTime dateEvaluation;
     private double ponderation;
     private int tempsPrevu;
     private double progression;
     private boolean configuree;
 
     // Constructeur
-    public Evaluation(String id, String nom, LocalDateTime dateRemise,
+    public Evaluation(String id, String nom, LocalDateTime dateEvaluation,
                       double ponderation) {
 
         this.id = id;
         this.nom = nom;
-        this.dateRemise = dateRemise;
+        this.dateEvaluation = dateEvaluation;
         setPonderation(ponderation);
 
         this.tempsPrevu = 0;
@@ -37,8 +37,8 @@ public class Evaluation {
         return nom;
     }
 
-    public LocalDateTime getDateRemise() {
-        return dateRemise;
+    public LocalDateTime getDateEvaluation() {
+        return dateEvaluation;
     }
 
     public double getPonderation() {
@@ -62,8 +62,8 @@ public class Evaluation {
         this.nom = nom;
     }
 
-    public void setDateRemise(LocalDateTime dateRemise) {
-        this.dateRemise = dateRemise;
+    public void setDateEvaluation(LocalDateTime dateEvaluation) {
+        this.dateEvaluation = dateEvaluation;
     }
 
     public void setPonderation(double ponderation) {
@@ -80,7 +80,7 @@ public class Evaluation {
     public void setTempsPrevu(int tempsPrevu) {
         if (!estConfiguree()) {
             throw new IllegalStateException(
-                    "La remise n'est pas configurée.");
+                    "La Evaluation n'est pas configurée.");
         }
 
         if (tempsPrevu <= 0) {
@@ -94,7 +94,7 @@ public class Evaluation {
     public void setProgression(double progression) {
         if (!estConfiguree()) {
             throw new IllegalStateException(
-                    "La remise n'est pas configurée.");
+                    "La Evaluation n'est pas configurée.");
         }
 
         if (!Double.isFinite(progression) ||
@@ -107,7 +107,7 @@ public class Evaluation {
         this.progression = progression;
     }
 
-    // Configuration de la remise
+    // Configuration de la Evaluation
     public void configurer(int tempsPrevu, double progression) {
 
         if (tempsPrevu <= 0) {
@@ -132,7 +132,7 @@ public class Evaluation {
 
         if (!estConfiguree()) {
             throw new IllegalStateException(
-                    "La remise n'est pas configurée.");
+                    "La Evaluation n'est pas configurée.");
         }
 
         return (int) Math.ceil(
@@ -142,7 +142,7 @@ public class Evaluation {
     public double calculerJoursRestants(LocalDateTime dateReference) {
 
         long minutesRestantes = Duration.between(
-                dateReference, dateRemise).toMinutes();
+                dateReference, dateEvaluation).toMinutes();
 
         return Math.max(0, minutesRestantes / 1440.0);
     }
@@ -153,6 +153,6 @@ public class Evaluation {
 
     public boolean estEnRetard() {
         return !estTerminee() &&
-                LocalDateTime.now().isAfter(dateRemise);
+                LocalDateTime.now().isAfter(dateEvaluation);
     }
 }

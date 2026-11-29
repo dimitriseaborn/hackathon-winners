@@ -40,7 +40,7 @@ public class Cours {
         return noteEsperee;
     }
 
-    public List<Evaluation> getRemises() {
+    public List<Evaluation> getEvaluations() {
         return List.copyOf(evaluations);
     }
 
@@ -69,7 +69,7 @@ public class Cours {
         this.noteEsperee = noteEsperee;
     }
 
-    // Gestion des remises
+    // Gestion des Evaluations
     public void ajouterRemise(Evaluation evaluation) {
         if (evaluation == null) {
             throw new IllegalArgumentException(
@@ -92,25 +92,25 @@ public class Cours {
         return noteActuelle >= noteEsperee;
     }
 
-    public List<Evaluation> getRemisesRestantes() {
-        List<Evaluation> remisesRestantes = new ArrayList<>();
+    public List<Evaluation> getEvaluationsRestantes() {
+        List<Evaluation> EvaluationsRestantes = new ArrayList<>();
 
         for (Evaluation evaluation : evaluations) {
             if (evaluation.estConfiguree() &&
                     !evaluation.estTerminee() &&
                     !evaluation.estEnRetard()) {
 
-                remisesRestantes.add(evaluation);
+                EvaluationsRestantes.add(evaluation);
             }
         }
 
-        return remisesRestantes;
+        return EvaluationsRestantes;
     }
 
     public int calculerTempsTravailRestant() {
         int tempsTotal = 0;
 
-        for (Evaluation evaluation : getRemisesRestantes()) {
+        for (Evaluation evaluation : getEvaluationsRestantes()) {
             tempsTotal += evaluation.calculerTempsRestant();
         }
 
@@ -120,7 +120,7 @@ public class Cours {
     public double calculerPonderationRestante() {
         double ponderationTotale = 0;
 
-        for (Evaluation evaluation : getRemisesRestantes()) {
+        for (Evaluation evaluation : getEvaluationsRestantes()) {
             ponderationTotale += evaluation.getPonderation();
         }
 
