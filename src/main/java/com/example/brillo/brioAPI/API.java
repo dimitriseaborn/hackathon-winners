@@ -38,6 +38,11 @@ public class API {
         return userInfo;
     }
 
+    public  EchelleCote getEchelleCote(String idCour) {
+        return sendRequest(HttpRequest.newBuilder()
+                .uri(URI.create(MessageFormat.format("https://apis.brioeducation.ca/sites/sites/{0}/baremesnotation:rechercher", idCour))).GET(), EchelleCote.class);
+    }
+
     public List<Cours> getListeCours(String session, Consumer<String> warnings) {
         ListeCours listeCours =  sendRequest(
                 HttpRequest.newBuilder()
