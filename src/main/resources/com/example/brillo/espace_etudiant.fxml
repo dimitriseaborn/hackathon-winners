@@ -178,6 +178,10 @@
 
                     </VBox>
 
+                    <Button text="Actualiser le planning"
+                            onAction="#onCreatePlan"
+                            style="-fx-background-color: #5363d8; -fx-background-radius: 8px; -fx-padding: 10px 14px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" />
+
                     <Button text="Modifier la configuration de ma journée"
                             onAction="#onConfigureDay"
                             style="-fx-background-color: #eef0ff; -fx-background-radius: 8px; -fx-padding: 10px 14px; -fx-text-fill: #5363d8; -fx-font-weight: bold; -fx-cursor: hand;" />
