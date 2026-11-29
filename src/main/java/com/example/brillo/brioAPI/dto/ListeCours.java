@@ -1,9 +1,11 @@
 package com.example.brillo.brioAPI.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record ListeCours(
         @JsonProperty("position") int position,
         @JsonProperty("nbResultatsCourant") int nbResultatsCourant,
@@ -12,6 +14,7 @@ public record ListeCours(
         @JsonProperty("positionMaximale") int positionMaximale,
         @JsonProperty("elements") List<Element> elements
 ) {
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Element(
             @JsonProperty("idUtilisateur") String idUtilisateur,
             @JsonProperty("typeUtilisateurSite") String typeUtilisateurSite,
@@ -27,7 +30,7 @@ public record ListeCours(
             @JsonProperty("coteProjetee") String coteProjetee
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ValeurNote(@JsonProperty("valeur") double valeur) {
     }
 }

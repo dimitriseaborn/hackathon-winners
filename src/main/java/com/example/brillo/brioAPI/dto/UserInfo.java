@@ -1,10 +1,11 @@
 package com.example.brillo.brioAPI.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.time.OffsetDateTime;
 import java.util.List;
-
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record UserInfo(
         @JsonProperty("sub") String sub,
         @JsonProperty("name") String name,
@@ -15,6 +16,7 @@ public record UserInfo(
         @JsonProperty("aud") List<String> aud,
         @JsonProperty("identite") Identite identite
 ) {
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Identite(
             @JsonProperty("idUtilisateur") String idUtilisateur,
             @JsonProperty("identifiantConnexion") String identifiantConnexion,
@@ -25,7 +27,7 @@ public record UserInfo(
             @JsonProperty("sommaireUnitesLiees") List<SommaireUniteLiee> sommaireUnitesLiees
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Utilisateur(
             @JsonProperty("idUtilisateur") String idUtilisateur,
             @JsonProperty("typeUtilisateur") String typeUtilisateur,
@@ -39,7 +41,7 @@ public record UserInfo(
             @JsonProperty("suiviModifications") SuiviModifications suiviModifications
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Compte(
             @JsonProperty("idCompte") String idCompte,
             @JsonProperty("typeCompte") String typeCompte,
@@ -50,10 +52,10 @@ public record UserInfo(
             @JsonProperty("horodateActivation") OffsetDateTime horodateActivation
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record IdentifiantConnexion(@JsonProperty("identifiant") String identifiant) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record InfoPersonne(
             @JsonProperty("certifie") Boolean certifie,
             @JsonProperty("prenom") String prenom,
@@ -62,7 +64,7 @@ public record UserInfo(
             @JsonProperty("consentement") Boolean consentement
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record UtilisateurOrganisation(
             @JsonProperty("idUtilisateurOrganisation") String idUtilisateurOrganisation,
             @JsonProperty("idUtilisateur") String idUtilisateur,
@@ -76,7 +78,7 @@ public record UserInfo(
             @JsonProperty("suiviModifications") SuiviModifications suiviModifications
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record SuiviModifications(
             @JsonProperty("horodateCreation") OffsetDateTime horodateCreation,
             @JsonProperty("horodateModification") OffsetDateTime horodateModification,
@@ -85,14 +87,14 @@ public record UserInfo(
             @JsonProperty("numeroChangement") Long numeroChangement
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record AffectationEffective(
             @JsonProperty("idRole") String idRole,
             @JsonProperty("typeRessource") String typeRessource,
             @JsonProperty("idRessource") String idRessource
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record SommaireUniteLiee(
             @JsonProperty("id") String id,
             @JsonProperty("nom") String nom,
@@ -101,7 +103,7 @@ public record UserInfo(
             @JsonProperty("logoMatricielUnite") Fichier logoMatricielUnite
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Fichier(
             @JsonProperty("idFichier") String idFichier,
             @JsonProperty("urlFichier") String urlFichier

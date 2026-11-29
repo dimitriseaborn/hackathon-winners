@@ -1,10 +1,11 @@
 package com.example.brillo.brioAPI.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 import java.util.Map;
-
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record Config(
         @JsonProperty("AIDE_ACCUEIL_URL") String aideAccueilUrl,
         @JsonProperty("UI_URL") String uiUrl,
@@ -93,22 +94,23 @@ public record Config(
         @JsonProperty("SITE_ENA1_URL") String siteEna1Url,
         @JsonProperty("SERVICE_NOTIFICATIONS_EN_DIRECT_URL") String serviceNotificationsEnDirectUrl
 ) {
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Cookies(
             @JsonProperty("sameSite") String sameSite,
             @JsonProperty("secure") boolean secure,
             @JsonProperty("dureeEnJoursPreferenceRgpd") int dureeEnJoursPreferenceRgpd
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ParametresPaysafe(
             @JsonProperty("URL") String url,
             @JsonProperty("ENVIRONNEMENT") String environnement
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ParametresMathjax(@JsonProperty("URL") String url) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Redirection(
             @JsonProperty("avant") String avant,
             @JsonProperty("apres") String apres
