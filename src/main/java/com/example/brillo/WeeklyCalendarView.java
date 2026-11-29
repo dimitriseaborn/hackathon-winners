@@ -8,6 +8,8 @@ import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
@@ -61,7 +63,7 @@ public final class WeeklyCalendarView extends VBox {
             new CourseColor("#fdebf0", "#e29ab0", "#f8d7e1", "#854258"),
             new CourseColor("#ecf5e8", "#9bc58b", "#dcebd4", "#456a3a"));
     private static final CourseColor NO_EVALUATION_COLOR =
-            new CourseColor("#fff0f1", "#d98790", "#ffe0e4", "#8b3c47");
+            new CourseColor("#f9dfe2", "#d98790", "#ffe0e4", "#8b3c47");
 
     private final List<CalendarEntry> entries;
     private final List<PeriodeDisponibilite> disponibilites = new ArrayList<>();
@@ -528,7 +530,7 @@ public final class WeeklyCalendarView extends VBox {
         bubble.setMouseTransparent(true);
         bubble.setAlignment(Pos.CENTER);
         bubble.setPadding(new Insets(3.0, 5.0, 3.0, 5.0));
-        bubble.setStyle(courseCardStyle(NO_EVALUATION_COLOR));
+        bubble.setStyle(courseCardStyle(NO_EVALUATION_COLOR) + " -fx-border-width: 3px;");
 
         Label message = new Label("Pas d'évaluation configurée");
         message.setAlignment(Pos.CENTER);
@@ -536,7 +538,7 @@ public final class WeeklyCalendarView extends VBox {
         message.setTextOverrun(OverrunStyle.CLIP);
         message.setMinHeight(0.0);
         message.setMaxWidth(Double.MAX_VALUE);
-        message.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: "
+        message.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: "
                 + NO_EVALUATION_COLOR.text() + ";");
         bubble.getChildren().add(message);
         Tooltip.install(bubble, new Tooltip(message.getText()));
@@ -565,14 +567,61 @@ public final class WeeklyCalendarView extends VBox {
     }
 
     private static String studySessionCardStyle(CourseColor color) {
-        return "-fx-background-color: derive(" + color.background() + ", 35%); -fx-background-radius: 8px;"
-                + " -fx-border-color: " + color.border() + "; -fx-border-radius: 8px; -fx-border-width: 1px;";
+        return "-fx-background-color: " + color.pillBackground() + "; -fx-background-radius: 8px;"
+                + " -fx-border-color: " + color.border() + "; -fx-border-radius: 8px; -fx-border-width: 4px;";
+    }
+
+    private static Canvas createHatchedBackground(VBox card, CourseColor color) {
+        Canvas background = new Canvas();
+        background.setManaged(false);
+        background.setMouseTransparent(true);
+        background.setLayoutX(1.5);
+        background.setLayoutY(1.5);
+        background.widthProperty().bind(Bindings.max(0.0, card.widthProperty().subtract(3.0)));
+        background.heightProperty().bind(Bindings.max(0.0, card.heightProperty().subtract(3.0)));
+        Runnable redraw = () -> drawHatchedBackground(background, color);
+        background.widthProperty().addListener((observable, oldValue, newValue) -> redraw.run());
+        background.heightProperty().addListener((observable, oldValue, newValue) -> redraw.run());
+        redraw.run();
+        return background;
+    }
+
+    private static void drawHatchedBackground(Canvas canvas, CourseColor color) {
+        double width = canvas.getWidth();
+        double height = canvas.getHeight();
+        if (width <= 0.0 || height <= 0.0) {
+            return;
+        }
+
+        GraphicsContext graphics = canvas.getGraphicsContext2D();
+        graphics.clearRect(0.0, 0.0, width, height);
+        graphics.save();
+        double radius = Math.min(7.0, Math.min(width, height) / 2.0);
+        graphics.beginPath();
+        graphics.moveTo(radius, 0.0);
+        graphics.lineTo(width - radius, 0.0);
+        graphics.arcTo(width, 0.0, width, radius, radius);
+        graphics.lineTo(width, height - radius);
+        graphics.arcTo(width, height, width - radius, height, radius);
+        graphics.lineTo(radius, height);
+        graphics.arcTo(0.0, height, 0.0, height - radius, radius);
+        graphics.lineTo(0.0, radius);
+        graphics.arcTo(0.0, 0.0, radius, 0.0, radius);
+        graphics.closePath();
+        graphics.clip();
+        graphics.setFill(Color.web(color.background()));
+        graphics.fillRect(0.0, 0.0, width, height);
+        graphics.setStroke(Color.web(color.border()).deriveColor(0.0, 1.0, 1.0, 0.4));
+        graphics.setLineWidth(1.0);
+        for (double start = -height; start < width; start += 9.0) {
+            graphics.strokeLine(start, height, start + height, 0.0);
+        }
+        graphics.restore();
     }
 
     private static String courseMeetingCardStyle(CourseColor color) {
-        return "-fx-background-color: " + color.pillBackground() + "; -fx-background-radius: 8px;"
-                + " -fx-border-color: " + color.border() + "; -fx-border-radius: 8px; -fx-border-width: 3px;"
-                + " -fx-effect: dropshadow(gaussian, rgba(30, 45, 80, 0.18), 4, 0, 0, 1);";
+        return "-fx-background-color: " + color.background() + "; -fx-background-radius: 8px;"
+                + " -fx-border-color: " + color.border() + "; -fx-border-radius: 8px; -fx-border-width: 1.5px;";
     }
 
     List<PeriodeDisponibilite> getDisponibilites() {
@@ -693,6 +742,9 @@ public final class WeeklyCalendarView extends VBox {
         VBox card = new VBox(2.0);
         card.setPadding(new Insets(5.0));
         card.setStyle(entry.courseMeeting() ? courseMeetingCardStyle(color) : courseCardStyle(color));
+        if (entry.courseMeeting()) {
+            card.getChildren().add(createHatchedBackground(card, color));
+        }
 
         String textColor = entry.courseMeeting() ? "#17233c" : color.text();
         Label course = createCourseNameLabel(entry.course() == null || entry.course().isBlank()
