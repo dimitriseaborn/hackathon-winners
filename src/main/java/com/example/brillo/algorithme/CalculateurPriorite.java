@@ -10,8 +10,8 @@ public class CalculateurPriorite {
 
     private static final double COEFF_PRESSION = 0.35;
     private static final double COEFF_URGENCE = 0.30;
-    private static final double COEFF_ECART_NOTE = 0.20;
-    private static final double COEFF_PONDERATION = 0.15;
+    private static final double COEFF_ECART_NOTE = 0.15;
+    private static final double COEFF_PONDERATION = 0.10;
 
     // Calcul du score global
     public double calculerPriorite(

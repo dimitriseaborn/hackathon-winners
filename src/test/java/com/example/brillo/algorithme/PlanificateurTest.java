@@ -20,7 +20,7 @@ class PlanificateurTest {
     private final Planificateur planificateur = new Planificateur();
 
     @Test
-    void planifieLaRemiseLaPlusPondereeAvantUnLaboPlusUrgent() {
+    void prioriseLaRemiseLaPlusUrgenteAvantUneRemisePlusPonderee() {
         Cours cours = creerCours("LOG", 15, debut.plusDays(10));
         Evaluation partiel = cours.getEvaluations().getFirst();
         partiel.setPonderation(35);
@@ -31,7 +31,7 @@ class PlanificateurTest {
 
         var blocs = planificateur.genererPlanningParCreneaux(List.of(cours), List.of(creneau)).get(creneau);
 
-        assertEquals(List.of(partiel, labo), blocs.stream().map(SeanceEtude::getRemise).toList());
+        assertEquals(List.of(labo, partiel), blocs.stream().map(SeanceEtude::getRemise).toList());
     }
 
     @Test

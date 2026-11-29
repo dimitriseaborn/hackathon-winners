@@ -147,8 +147,8 @@ public class Planificateur {
                         cours, evaluation, reference, tempsRestant,
                         disponibiliteAvantEcheance.applyAsInt(evaluation, disponibles));
                 double ponderation = evaluation.getPonderation();
-                if (ponderation > meilleurePonderation
-                        || (ponderation == meilleurePonderation && priorite > meilleurePriorite)) {
+                if (priorite > meilleurePriorite
+                        || (priorite == meilleurePriorite && ponderation > meilleurePonderation)) {
                     meilleurePonderation = ponderation;
                     meilleurePriorite = priorite;
                     meilleureEvaluation = evaluation;

@@ -65,12 +65,12 @@ class APIEvaluationMappingTest {
         assertEquals(LocalDateTime.parse("2026-10-24T09:00:00"), evaluation.getDateDebut());
         assertEquals(LocalDateTime.parse("2026-10-24T11:50:00"), evaluation.getDateFin());
         assertEquals(evaluation.getDateFin(), evaluation.getDateEvaluation());
-        assertTrue(evaluation.estConfiguree());
-        assertEquals(255, evaluation.getTempsPrevu());
+        assertTrue(!evaluation.estConfiguree());
+        assertEquals(0, evaluation.getTempsPrevu());
     }
 
     @Test
-    void scalesDefaultTimeSublinearlyWithEvaluationWeight() throws Exception {
+    void doesNotAssignDefaultTimeBasedOnEvaluationWeight() throws Exception {
         String json = """
                 [{
                   "idEvaluation": "quiz-10",
@@ -87,12 +87,17 @@ class APIEvaluationMappingTest {
                 .build()
                 .readValue(json, new TypeReference<>() { });
 
-        assertEquals(180, API.toEvaluation(elements.get(0)).getTempsPrevu());
-        assertEquals(312, API.toEvaluation(elements.get(1)).getTempsPrevu());
+        Evaluation tenPercent = API.toEvaluation(elements.get(0));
+        Evaluation thirtyPercent = API.toEvaluation(elements.get(1));
+
+        assertEquals(0, tenPercent.getTempsPrevu());
+        assertEquals(0, thirtyPercent.getTempsPrevu());
+        assertTrue(!tenPercent.estConfiguree());
+        assertTrue(!thirtyPercent.estConfiguree());
     }
 
     @Test
-    void assignsMinimumDefaultTimeToEvaluationWithZeroWeight() throws Exception {
+    void doesNotAssignDefaultTimeToEvaluationWithZeroWeight() throws Exception {
         String json = """
                 {
                   "idEvaluation": "quiz",
@@ -107,8 +112,8 @@ class APIEvaluationMappingTest {
 
         Evaluation evaluation = API.toEvaluation(element);
 
-        assertTrue(evaluation.estConfiguree());
-        assertEquals(180, evaluation.getTempsPrevu());
+        assertTrue(!evaluation.estConfiguree());
+        assertEquals(0, evaluation.getTempsPrevu());
     }
 
     @Test

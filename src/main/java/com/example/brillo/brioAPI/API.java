@@ -266,13 +266,7 @@ public class API implements BrioAPI {
                 dates.start() == null ? null : dates.start().toLocalDateTime(),
                 dates.end() == null ? null : dates.end().toLocalDateTime(), ponderation,
                 element.sommativePonderation());
-        evaluation.configurer(defaultEstimatedMinutes(evaluation.getPonderation()), 0);
         return evaluation;
-    }
-
-    private static int defaultEstimatedMinutes(double ponderation) {
-        double normalizedWeight = Math.max(0, ponderation) / 10.0;
-        return Math.max(180, (int) Math.round(180 * Math.sqrt(normalizedWeight)));
     }
 
     private static EvaluationDates evaluationDates(ListeEvaluations.Element element) {

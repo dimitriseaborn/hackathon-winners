@@ -498,6 +498,11 @@ public class HelloController {
                 .map(periode -> new CreneauEtude(periode.debut(), periode.fin()))
                 .toList();
         var planningParCreneau = planificateur.genererPlanningParCreneaux(cours, creneaux);
+        calendrier.afficherLibellesPlanning(creerLibellesPlanning(planningParCreneau));
+    }
+
+    static Map<PeriodeDisponibilite, WeeklyCalendarView.LibellePlanning> creerLibellesPlanning(
+            Map<CreneauEtude, List<SeanceEtude>> planningParCreneau) {
         Map<PeriodeDisponibilite, WeeklyCalendarView.LibellePlanning> libelles = new HashMap<>();
         planningParCreneau.forEach((creneau, seances) -> {
             PeriodeDisponibilite periode = new PeriodeDisponibilite(creneau.debut(), creneau.fin());
@@ -541,10 +546,10 @@ public class HelloController {
                     coursPlanifies, duree + " à étudier\n" + lignes,
                     minutesPlanifiees, minutesDisponibles));
         });
-        calendrier.afficherLibellesPlanning(libelles);
+        return libelles;
     }
 
-    private String formatDuration(int minutes) {
+    private static String formatDuration(int minutes) {
 
         int heures = minutes / 60;
         int reste = minutes % 60;

@@ -68,6 +68,7 @@ public final class WeeklyCalendarView extends VBox {
     private final Map<String, CourseColor> courseColors = new LinkedHashMap<>();
     private Map<PeriodeDisponibilite, LibellePlanning> libellesPlanning = Map.of();
     private final Consumer<List<PeriodeDisponibilite>> availabilityListener;
+    private boolean deferPlanningRefresh;
     private final Label weekLabel = new Label();
     private final Label availabilityInfo = new Label(
             "Glissez sur le calendrier pour ajouter une disponibilité; glissez sur une plage disponible pour la retirer.");
@@ -431,8 +432,13 @@ public final class WeeklyCalendarView extends VBox {
                 addAvailability(start, finish);
             }
             anchorSlot[0] = -1;
-            showWeek(weekStart);
-            availabilityListener.accept(List.copyOf(disponibilites));
+            deferPlanningRefresh = true;
+            try {
+                availabilityListener.accept(List.copyOf(disponibilites));
+            } finally {
+                deferPlanningRefresh = false;
+                showWeek(weekStart);
+            }
             event.consume();
         });
     }
@@ -492,7 +498,7 @@ public final class WeeklyCalendarView extends VBox {
             courseWork.setMaxHeight(Double.MAX_VALUE);
             courseWork.setFillWidth(true);
             courseWork.setPadding(new Insets(1.0, 4.0, 1.0, 4.0));
-            courseWork.setStyle(courseCardStyle(color));
+            courseWork.setStyle(studySessionCardStyle(color));
             VBox.setVgrow(courseWork, Priority.ALWAYS);
 
             Label courseName = createCourseNameLabel(cours.nom(), color);
@@ -558,9 +564,15 @@ public final class WeeklyCalendarView extends VBox {
                 + " -fx-border-color: " + color.border() + "; -fx-border-radius: 8px; -fx-border-width: 1.5px;";
     }
 
+    private static String studySessionCardStyle(CourseColor color) {
+        return "-fx-background-color: derive(" + color.background() + ", 35%); -fx-background-radius: 8px;"
+                + " -fx-border-color: " + color.border() + "; -fx-border-radius: 8px; -fx-border-width: 1px;";
+    }
+
     private static String courseMeetingCardStyle(CourseColor color) {
         return "-fx-background-color: " + color.pillBackground() + "; -fx-background-radius: 8px;"
-                + " -fx-border-color: " + color.border() + "; -fx-border-radius: 8px; -fx-border-width: 2px;";
+                + " -fx-border-color: " + color.border() + "; -fx-border-radius: 8px; -fx-border-width: 3px;"
+                + " -fx-effect: dropshadow(gaussian, rgba(30, 45, 80, 0.18), 4, 0, 0, 1);";
     }
 
     List<PeriodeDisponibilite> getDisponibilites() {
@@ -569,7 +581,9 @@ public final class WeeklyCalendarView extends VBox {
 
     void afficherLibellesPlanning(Map<PeriodeDisponibilite, LibellePlanning> libelles) {
         libellesPlanning = Map.copyOf(libelles);
-        showWeek(weekStart);
+        if (!deferPlanningRefresh) {
+            showWeek(weekStart);
+        }
     }
 
     record LibelleRemise(String nom, String duree) {}
