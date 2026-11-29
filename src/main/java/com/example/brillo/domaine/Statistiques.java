@@ -39,7 +39,7 @@ public class Statistiques {
     }
 
     public long evaluationRestante(){
-        return cours.stream().flatMap(c -> c.getRemises().stream()).filter(r -> r.estConfiguree() && !r.estTerminee() && !r.estEnRetard()).count();
+        return cours.stream().flatMap(c -> c.getEvaluations().stream()).filter(r -> r.estConfiguree() && !r.estTerminee() && !r.estEnRetard()).count();
     }
 
     public List<Cours> coursARisque() {
@@ -50,8 +50,8 @@ public class Statistiques {
         return Math.max(0, ChronoUnit.DAYS.between(LocalDate.now(), dateFinSession));
     }
 
-    public List<Remise> evaluationsRestantes(String coursId) {
-        return getCours(coursId).getRemises().stream().filter(r -> r.estConfiguree() && !r.estTerminee() && !r.estEnRetard()).toList();
+    public List<Evaluation> evaluationsRestantes(String coursId) {
+        return getCours(coursId).getEvaluations().stream().filter(r -> r.estConfiguree() && !r.estTerminee() && !r.estEnRetard()).toList();
     }
 
     public double simuler(String coursId, Map<String, Double> hypotheses) {
@@ -62,7 +62,7 @@ public class Statistiques {
             return cours.getNoteActuelle();
         }
         double somme = cours.getNoteActuelle() * poidsAcquis(cours);
-        for (Remise r : cours.getRemises()) {
+        for (Evaluation r : cours.getEvaluations()) {
             if (!r.estTerminee()) {
                 double note;
                 if (hypotheses.containsKey(r.getId())) {
@@ -118,11 +118,11 @@ public class Statistiques {
     }
 
     private double poidsTotal(Cours c) {
-        return c.getRemises().stream().mapToDouble(Remise::getPonderation).sum();
+        return c.getEvaluations().stream().mapToDouble(Evaluation::getPonderation).sum();
     }
 
     private double poidsAcquis(Cours c) {
-        return c.getRemises().stream().filter(Remise::estTerminee).mapToDouble(Remise::getPonderation).sum();
+        return c.getEvaluations().stream().filter(Evaluation::estTerminee).mapToDouble(Evaluation::getPonderation).sum();
     }
 
     private void validerNote(double note) {
