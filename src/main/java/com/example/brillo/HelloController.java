@@ -1,5 +1,6 @@
 package com.example.brillo;
 
+import com.example.brillo.brioAPI.API;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -23,6 +24,8 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class HelloController {
+
+    private API api;
     private static final List<AssignmentInfo> SAMPLE_ASSIGNMENTS = List.of(
             new AssignmentInfo("Révision du chapitre 6", "Mathématiques", "Aujourd'hui", 20),
             new AssignmentInfo("Compte rendu de laboratoire", "Biologie", "Demain", 25),
@@ -70,7 +73,7 @@ public class HelloController {
         linkGradeInputs(frenchPercentageGoal, frenchLetterGoal);
         linkGradeInputs(englishPercentageGoal, englishLetterGoal);
 
-        for (AssignmentInfo info : SAMPLE_ASSIGNMENTS) {
+        for (AssignmentInfo info : SAMPLE_ASSIGNMENTS) {//todo modidifer ici
             AssignmentCard card = new AssignmentCard(info);
             assignmentCards.add(card);
             assignmentsContainer.getChildren().add(card.root);
@@ -156,6 +159,7 @@ public class HelloController {
     }
 
     private static String letterForPercentage(double percentage) {
+        //todo aller chercher la conversion pour ce cours dans API
         if (percentage >= 90) {
             return "A";
         }
@@ -267,4 +271,6 @@ public class HelloController {
             slider.setShowTickLabels(false);
         }
     }
+
+
 }

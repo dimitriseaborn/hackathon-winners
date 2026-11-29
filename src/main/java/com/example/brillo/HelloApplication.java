@@ -1,5 +1,6 @@
 package com.example.brillo;
 
+import com.example.brillo.brioAPI.API;
 import com.example.brillo.brioAPI.AuthHandler;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -11,14 +12,20 @@ import java.io.IOException;
 public class HelloApplication extends Application {
     @Override
     public void start(Stage stage) throws IOException {
-        AuthHandler authHandler = new AuthHandler();
-        authHandler.askUserForAuthToken();
-        FXMLLoader fxmlLoader = new FXMLLoader(HelloApplication.class.getResource("hello-view.fxml"));
-        Scene scene = new Scene(fxmlLoader.load(), 1240, 820);
-        stage.setTitle("Study Flow");
-        stage.setScene(scene);
-        stage.setMinWidth(1240);
-        stage.setMinHeight(820);
-        stage.show();
+        try (AuthHandler authHandler = new AuthHandler()) {
+            authHandler.askUserForAuthToken();
+            API api = new API(authHandler.getToken());
+
+            FXMLLoader fxmlLoader = new FXMLLoader(HelloApplication.class.getResource("espace_etudiant.fxml"));
+            HelloController controller = fxmlLoader.getController();
+            controller.setApi(api);
+
+            Scene scene = new Scene(fxmlLoader.load(), 1240, 820);
+            stage.setTitle("Study Flow");
+            stage.setScene(scene);
+            stage.setMinWidth(1240);
+            stage.setMinHeight(820);
+            stage.show();
+        }
     }
 }

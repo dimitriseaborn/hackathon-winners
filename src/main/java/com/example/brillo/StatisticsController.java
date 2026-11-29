@@ -9,6 +9,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -24,15 +25,42 @@ public class StatisticsController {
 
     private static final Map<String, CourseSnapshot> DEMO_STATISTICS = Map.of(
             "Mathématiques", new CourseSnapshot(84, 2, 4, 1, List.of("Examen final", "Devoir intégrateur"),
-                    List.of(58, 66, 74, 82, 91, 98), List.of(62, 66, 70, 75, 79, 83)),
+                    List.of(
+                            new AssignmentResult("Quiz du chapitre 1", 10, 58, 62, 0),
+                            new AssignmentResult("Devoir 1", 15, 74, 70, 33),
+                            new AssignmentResult("Examen intra", 25, 82, 75, 67),
+                            new AssignmentResult("Devoir 2", 15, 91, 83, 100)
+                    )),
             "Biologie", new CourseSnapshot(78, 3, 3, 2, List.of("Compte rendu de laboratoire", "Examen de synthèse", "Quiz final"),
-                    List.of(55, 63, 70, 77, 83, 89), List.of(60, 64, 69, 74, 78, 82)),
+                    List.of(
+                            new AssignmentResult("Quiz cellulaire", 10, 63, 64, 0),
+                            new AssignmentResult("Rapport de laboratoire 1", 20, 70, 69, 50),
+                            new AssignmentResult("Examen intra", 25, 83, 78, 100)
+                    )),
             "Histoire", new CourseSnapshot(88, 1, 5, 0, List.of("Dissertation finale"),
-                    List.of(65, 71, 78, 84, 90, 96), List.of(62, 67, 71, 75, 79, 83)),
+                    List.of(
+                            new AssignmentResult("Analyse de source", 10, 65, 62, 0),
+                            new AssignmentResult("Quiz 1", 10, 71, 67, 25),
+                            new AssignmentResult("Examen intra", 25, 78, 71, 50),
+                            new AssignmentResult("Travail de recherche", 20, 84, 75, 75),
+                            new AssignmentResult("Présentation orale", 15, 90, 83, 100)
+                    )),
             "Français", new CourseSnapshot(82, 2, 4, 1, List.of("Analyse littéraire", "Rédaction finale"),
-                    List.of(60, 66, 72, 79, 85, 92), List.of(61, 66, 70, 74, 78, 82)),
+                    List.of(
+                            new AssignmentResult("Quiz de lecture", 15, 60, 61, 0),
+                            new AssignmentResult("Analyse de texte", 20, 72, 70, 33),
+                            new AssignmentResult("Présentation orale", 20, 79, 74, 67),
+                            new AssignmentResult("Rédaction 1", 20, 85, 82, 100)
+                    )),
             "Anglais", new CourseSnapshot(91, 1, 6, 0, List.of("Présentation orale"),
-                    List.of(72, 77, 82, 87, 92, 98), List.of(65, 69, 73, 77, 81, 85))
+                    List.of(
+                            new AssignmentResult("Quiz de vocabulaire", 10, 72, 65, 0),
+                            new AssignmentResult("Compréhension écrite", 10, 77, 69, 20),
+                            new AssignmentResult("Rédaction 1", 15, 82, 73, 40),
+                            new AssignmentResult("Présentation", 20, 87, 77, 60),
+                            new AssignmentResult("Examen oral", 15, 92, 81, 80),
+                            new AssignmentResult("Rédaction 2", 15, 98, 85, 100)
+                    ))
     );
 
     @FXML
@@ -138,25 +166,43 @@ public class StatisticsController {
 
         XYChart.Series<Number, Number> studentGrades = new XYChart.Series<>();
         studentGrades.setName("Ma note");
-        addDemoPoints(studentGrades, snapshot.studentProgress());
+        addDemoPoints(studentGrades, snapshot.completedAssignments(), false);
 
         XYChart.Series<Number, Number> groupAverage = new XYChart.Series<>();
         groupAverage.setName("Moyenne du groupe");
-        addDemoPoints(groupAverage, snapshot.groupProgress());
+        addDemoPoints(groupAverage, snapshot.completedAssignments(), true);
 
         chart.getData().setAll(List.of(studentGrades, groupAverage));
         chartContainer.getChildren().setAll(chart);
     }
 
-    private void addDemoPoints(XYChart.Series<Number, Number> series, List<Integer> grades) {
-        List<Integer> sessionProgress = List.of(0, 20, 40, 60, 80, 100);
-        for (int index = 0; index < grades.size(); index++) {
-            series.getData().add(new XYChart.Data<>(sessionProgress.get(index), grades.get(index)));
+    private void addDemoPoints(XYChart.Series<Number, Number> series, List<AssignmentResult> assignments,
+                               boolean groupSeries) {
+        for (AssignmentResult assignment : assignments) {
+            int grade = groupSeries ? assignment.groupAveragePercent() : assignment.gradePercent();
+            XYChart.Data<Number, Number> point = new XYChart.Data<>(assignment.sessionProgressPercent(), grade);
+            String tooltipText = "Remise : " + assignment.title()
+                    + "\nPoids dans la note totale : " + assignment.weightPercent() + " %"
+                    + "\nNote reçue : " + assignment.gradePercent() + "%"
+                    + (groupSeries ? "\nMoyenne du groupe : " + assignment.groupAveragePercent() + " %" : "");
+            point.nodeProperty().addListener((observable, oldNode, newNode) -> {
+                if (newNode != null) {
+                    Tooltip.install(newNode, new Tooltip(tooltipText));
+                }
+            });
+            if (point.getNode() != null) {
+                Tooltip.install(point.getNode(), new Tooltip(tooltipText));
+            }
+            series.getData().add(point);
         }
     }
 
     private record CourseSnapshot(int currentAverage, int remainingEvaluations, int completedEvaluations,
                                   int goalsAtRisk, List<String> remainingAssignments,
-                                  List<Integer> studentProgress, List<Integer> groupProgress) {
+                                  List<AssignmentResult> completedAssignments) {
+    }
+
+    private record AssignmentResult(String title, int weightPercent, int gradePercent,
+                                    int groupAveragePercent, int sessionProgressPercent) {
     }
 }
