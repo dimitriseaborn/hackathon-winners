@@ -60,20 +60,20 @@ public class Statistiques {
 
     public double moyenneCours(String coursId){
             Cours cours = getCours(coursId);
-            double somme = 0;
-            double poids = 0;
+            double sommePonderee = 0;
+            double poidsNotes = 0;
             for (Evaluation evaluation : evaluationsUniques(cours)) {
                 Double note = notePubliee(evaluation.getId());
                 if (note != null) {
-                    somme += note* evaluation.getPonderation();
-                    poids += evaluation.getPonderation();
                     double ponderation = evaluation.getPonderation();
+                    sommePonderee += note * ponderation;
+                    poidsNotes += ponderation;
                 }
             }
-            if (poids == 0) {
-                return cours.getNoteActuelle();
+            if (poidsNotes == 0) {
+                return 0;
             }
-            return somme / poids;
+            return sommePonderee / poidsNotes;
     }
 
     public double moyenneTotale() {
@@ -83,16 +83,12 @@ public class Statistiques {
         return cours.stream().mapToDouble(c -> moyenneCours(c.getId())).average().orElse(0);
     }
 
-    public List<Evaluation> evaluationsNonNotees(String coursId) {
-        return evaluationsUniques(getCours(coursId)).stream().filter(e -> notePubliee(e.getId()) == null).toList();
-    }
-
-    public long evaluationRestante() {
-        return cours.stream().flatMap(c -> evaluationsUniques(c).stream()).filter(e -> !estFaite(e)).count();
+    public long evaluationRestante(){
+        return cours.stream().flatMap(c -> evaluationsUniques(c).stream()).filter(e -> !e.estTerminee()).count();
     }
 
     public List<Cours> coursARisque() {
-        return cours.stream().filter(c -> objectifDe(c) >= 0 && noteNecessaire(c.getId()).isEmpty()).toList();
+        return cours.stream().filter(c -> noteNecessaire(c.getId()).isEmpty()).toList();
     }
 
     public long joursRestants() {
@@ -100,14 +96,12 @@ public class Statistiques {
     }
 
     public List<Evaluation> evaluationsRestantes(String coursId) {
-        return evaluationsUniques(getCours(coursId)).stream().filter(e -> !estFaite(e)).toList();
+        return evaluationsUniques(getCours(coursId)).stream().filter(e -> !e.estTerminee()).toList();
     }
 
     public long evaluationsTerminees(String coursId) {
-        return evaluationsUniques(getCours(coursId)).stream().filter(this::estFaite).count();
+        return evaluationsUniques(getCours(coursId)).stream().filter(Evaluation::estTerminee).count();
     }
-
-
 
     public double simuler(String coursId, Map<String, Double> hypotheses) {
             Cours cours = getCours(coursId);
@@ -119,7 +113,7 @@ public class Statistiques {
                 poidsTotal += ponderation;
                 Double note = notePubliee(evaluation.getId());
                 if (note == null) {
-                    note = estFaite(evaluation)?moyenneCours(coursId): hypotheses.getOrDefault(evaluation.getId(), 75.0);
+                    note = hypotheses.getOrDefault(evaluation.getId(), 75.0);
                 }
                 validerNote(note);
                 sommePonderee += note * ponderation;
@@ -131,42 +125,28 @@ public class Statistiques {
     }
 
     public OptionalDouble noteNecessaire(String coursId) {
-        Cours c = getCours(coursId);
-        double objectif = objectifDe(c);
-        if (objectif < 0) {
-            return OptionalDouble.empty();
+        Cours cours = getCours(coursId);
+        if (cours.getNoteActuelle() >= objectifDe(cours)) {
+            return OptionalDouble.of(0);
         }
-        double poidsTotal = 0;
-        double poidsNotes = 0;
-        double somme = 0;
-        for (Evaluation e : evaluationsUniques(c)) {
-            poidsTotal += e.getPonderation();
-            Double note = notePubliee(e.getId());
-            if (note != null) {
-                poidsNotes += e.getPonderation();
-                somme += note * e.getPonderation();
-            }
-        }
-        if (poidsTotal == 0) {
-            return OptionalDouble.empty();
-        }
-        double poidsRestant = poidsTotal - poidsNotes;
+        double poidsTotal = poidsTotal(cours);
+        double poidsRestant = poidsTotal - poidsAcquis(cours);
         if (poidsRestant <= 0) {
-            return somme / poidsTotal >= objectif ? OptionalDouble.of(0) : OptionalDouble.empty();
+            return OptionalDouble.empty();
         }
-        double requis = (objectif * poidsTotal - somme) / poidsRestant;
-        if (!Double.isFinite(requis) || requis > 100) {
+        double requis = (objectifDe(cours) * poidsTotal - cours.getNoteActuelle() * poidsAcquis(cours)) / poidsRestant;
+        if (!Double.isFinite(requis)) {
             return OptionalDouble.empty();
         }
         return OptionalDouble.of(Math.max(0, requis));
     }
 
     public void enregistrerPoint(String coursId, Double moyenneClasse) {
-        getCours(coursId);
+        Cours cours = getCours(coursId);
         if (moyenneClasse != null) {
             validerNote(moyenneClasse);
         }
-        historique.computeIfAbsent(coursId, k -> new ArrayList<>()).add(new PointCourbe(LocalDate.now(), moyenneCours(coursId), moyenneClasse));
+        historique.computeIfAbsent(coursId, k -> new ArrayList<>()).add(new PointCourbe(LocalDate.now(), cours.getNoteActuelle(), moyenneClasse));
     }
 
     public List<PointCourbe> courbeAvancement(String coursId) {
@@ -190,14 +170,6 @@ public class Statistiques {
     private double poidsAcquis(Cours cours) {
         return evaluationsUniques(cours).stream().filter(Evaluation::estTerminee).mapToDouble(Evaluation::getPonderation).sum();
     }
-
-    private boolean estFaite(Evaluation e) {
-        if (detailsEvaluations.containsKey(e.getId())) {
-            return notePubliee(e.getId()) != null;
-        }
-        return e.estTerminee() || e.estEnRetard();
-    }
-
 
 
     private void validerNote(double note) {

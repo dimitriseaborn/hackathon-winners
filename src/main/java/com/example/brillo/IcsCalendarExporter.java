@@ -2,6 +2,7 @@ package com.example.brillo;
 
 import com.example.brillo.domaine.Cours;
 import com.example.brillo.domaine.Evaluation;
+import com.example.brillo.domaine.PlageHoraire;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -26,7 +27,7 @@ public final class IcsCalendarExporter {
         StringBuilder calendar = new StringBuilder();
         appendLine(calendar, "BEGIN:VCALENDAR");
         appendLine(calendar, "VERSION:2.0");
-        appendLine(calendar, "PRODID:-//Study Flow//Evaluations//EN");
+        appendLine(calendar, "PRODID:-//Study Flow//Course Calendar//EN");
         appendLine(calendar, "CALSCALE:GREGORIAN");
         appendLine(calendar, "METHOD:PUBLISH");
         String timestamp = DATE_TIME_FORMAT.format(Instant.now());
@@ -34,6 +35,11 @@ public final class IcsCalendarExporter {
         for (Cours cour : cours) {
             for (Evaluation evaluation : cour.getEvaluations()) {
                 appendEvent(calendar, cour, evaluation, timestamp);
+            }
+            for (PlageHoraire plage : cour.getPlagesHoraires()) {
+                for (PlageHoraire.Occurrence occurrence : plage.occurrences()) {
+                    appendCourseMeeting(calendar, cour, plage, occurrence, timestamp);
+                }
             }
         }
 
@@ -56,6 +62,57 @@ public final class IcsCalendarExporter {
                 + dueDate.toLocalTime().toString()));
         appendLine(calendar, "TRANSP:TRANSPARENT");
         appendLine(calendar, "END:VEVENT");
+    }
+
+    private static void appendCourseMeeting(StringBuilder calendar, Cours cour, PlageHoraire plage,
+                                            PlageHoraire.Occurrence occurrence, String timestamp) {
+        appendLine(calendar, "BEGIN:VEVENT");
+        appendLine(calendar, "UID:" + courseMeetingUid(cour, plage, occurrence));
+        appendLine(calendar, "DTSTAMP:" + timestamp);
+        appendLine(calendar, "DTSTART:" + LOCAL_DATE_TIME_FORMAT.format(occurrence.debut()));
+        appendLine(calendar, "DTEND:" + LOCAL_DATE_TIME_FORMAT.format(occurrence.fin()));
+        appendLine(calendar, "SUMMARY:" + escapeText(courseSummary(cour) + " - " + scheduleLabel(plage.type())));
+        appendLine(calendar, "DESCRIPTION:" + escapeText(scheduleDescription(plage)));
+        appendLine(calendar, "TRANSP:TRANSPARENT");
+        appendLine(calendar, "END:VEVENT");
+    }
+
+    private static String courseMeetingUid(Cours cour, PlageHoraire plage, PlageHoraire.Occurrence occurrence) {
+        String key = String.valueOf(cour.getId()) + ":" + plage + ":" + occurrence.debut();
+        return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)) + "@study-flow";
+    }
+
+    private static String courseSummary(Cours cour) {
+        String code = cour.getCodeCours();
+        String name = cour.getNom();
+        if (code == null || code.isBlank()) {
+            return name == null || name.isBlank() ? "Cours" : name;
+        }
+        return name == null || name.isBlank() ? code : code + " - " + name;
+    }
+
+    private static String scheduleLabel(String type) {
+        if ("CLAS".equals(type)) {
+            return "Cours";
+        }
+        if ("LABO".equals(type)) {
+            return "Laboratoire";
+        }
+        return type == null || type.isBlank() ? "Séance" : type;
+    }
+
+    private static String scheduleDescription(PlageHoraire plage) {
+        StringBuilder description = new StringBuilder("Séance : ").append(scheduleLabel(plage.type()));
+        if (plage.lieu() != null && !plage.lieu().isBlank()) {
+            description.append("\nLieu : ").append(plage.lieu());
+        }
+        if (plage.local() != null && !plage.local().isBlank()) {
+            description.append("\nLocal : ").append(plage.local());
+        }
+        if (plage.adresseComplete() != null && !plage.adresseComplete().isBlank()) {
+            description.append("\nAdresse : ").append(plage.adresseComplete());
+        }
+        return description.toString();
     }
 
     private static String eventUid(Cours cour, Evaluation evaluation) {

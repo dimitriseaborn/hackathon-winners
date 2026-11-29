@@ -11,6 +11,7 @@ public class Evaluation {
     private LocalDateTime dateDebut;
     private LocalDateTime dateFin;
     private double ponderation;
+    private final boolean sommativePonderation;
     private int tempsPrevu;
     private double progression;
     private boolean configuree;
@@ -18,17 +19,28 @@ public class Evaluation {
     // Constructeur
     public Evaluation(String id, String nom, LocalDateTime dateEvaluation,
                       double ponderation) {
-        this(id, nom, null, dateEvaluation, ponderation);
+        this(id, nom, null, dateEvaluation, ponderation, true);
+    }
+
+    public Evaluation(String id, String nom, LocalDateTime dateEvaluation,
+                      double ponderation, boolean sommativePonderation) {
+        this(id, nom, null, dateEvaluation, ponderation, sommativePonderation);
     }
 
     public Evaluation(String id, String nom, LocalDateTime dateDebut,
                       LocalDateTime dateFin, double ponderation) {
+        this(id, nom, dateDebut, dateFin, ponderation, true);
+    }
+
+    public Evaluation(String id, String nom, LocalDateTime dateDebut,
+                      LocalDateTime dateFin, double ponderation, boolean sommativePonderation) {
 
         this.id = id;
         this.nom = nom;
         this.dateDebut = dateDebut;
         this.dateFin = dateFin;
         setPonderation(ponderation);
+        this.sommativePonderation = sommativePonderation;
 
         this.tempsPrevu = 0;
         this.progression = 0;
@@ -58,6 +70,10 @@ public class Evaluation {
 
     public double getPonderation() {
         return ponderation;
+    }
+
+    public boolean isSommativePonderation() {
+        return sommativePonderation;
     }
 
     public int getTempsPrevu() {

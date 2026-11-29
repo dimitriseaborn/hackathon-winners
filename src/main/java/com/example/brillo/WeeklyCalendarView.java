@@ -2,6 +2,7 @@ package com.example.brillo;
 
 import com.example.brillo.domaine.Cours;
 import com.example.brillo.domaine.PeriodeDisponibilite;
+import com.example.brillo.domaine.PlageHoraire;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
@@ -28,11 +29,11 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.ArrayList;
 import java.util.function.Consumer;
 
 public final class WeeklyCalendarView extends VBox {
@@ -57,33 +58,56 @@ public final class WeeklyCalendarView extends VBox {
     private final Label weekLabel = new Label();
     private final Label availabilityInfo = new Label(
             "Glissez sur le calendrier pour ajouter une disponibilité; glissez sur une plage bleue pour la retirer.");
+    private final Label weekSummaryLabel = new Label();
     private final HBox dayHeaders = new HBox(8.0);
     private final HBox dayColumns = new HBox(8.0);
     private final DoubleProperty hourHeight = new SimpleDoubleProperty(MIN_HOUR_HEIGHT);
     private LocalDate weekStart = LocalDate.now().with(DayOfWeek.MONDAY);
+    private final List<String> warnings;
 
     public WeeklyCalendarView(List<Cours> courses) {
-        this(courses, List.of(), ignored -> {});
+        this(courses, List.of(), List.of(), ignored -> {});
+    }
+
+    public WeeklyCalendarView(List<Cours> courses, List<String> warnings) {
+        this(courses, warnings, List.of(), ignored -> {});
     }
 
     public WeeklyCalendarView(List<Cours> courses,
                               Consumer<List<PeriodeDisponibilite>> availabilityListener) {
-        this(courses, List.of(), availabilityListener);
+        this(courses, List.of(), List.of(), availabilityListener);
     }
 
     public WeeklyCalendarView(List<Cours> courses, List<PeriodeDisponibilite> disponibilites,
                               Consumer<List<PeriodeDisponibilite>> availabilityListener) {
-        this.availabilityListener = availabilityListener;
+        this(courses, List.of(), disponibilites, availabilityListener);
+    }
+
+    public WeeklyCalendarView(List<Cours> courses, List<String> warnings,
+                              List<PeriodeDisponibilite> disponibilites,
+                              Consumer<List<PeriodeDisponibilite>> availabilityListener) {
+        this.warnings = warnings == null ? List.of() : List.copyOf(warnings);
+        this.availabilityListener = availabilityListener == null ? ignored -> {} : availabilityListener;
         this.disponibilites.addAll(disponibilites);
-        entries = courses.stream()
-                .flatMap(course -> course.getEvaluations().stream()
-                        .filter(evaluation -> evaluation.getDateFin() != null)
-                        .map(evaluation -> new CalendarEntry(
-                                evaluation.getDateDebut(), evaluation.getDateFin(),
-                                evaluation.getNom(), course.getNom())))
+        List<CalendarEntry> calendarEntries = new ArrayList<>();
+        for (Cours course : courses) {
+            course.getEvaluations().stream()
+                    .filter(evaluation -> evaluation.getDateFin() != null)
+                    .map(evaluation -> new CalendarEntry(
+                            evaluation.getDateDebut(), evaluation.getDateFin(),
+                            evaluation.getNom(), course.getNom(), null, false))
+                    .forEach(calendarEntries::add);
+            for (PlageHoraire plage : course.getPlagesHoraires()) {
+                for (PlageHoraire.Occurrence occurrence : plage.occurrences()) {
+                    calendarEntries.add(new CalendarEntry(occurrence.debut(), occurrence.fin(),
+                            "Cours", course.getNom(), scheduleLocation(plage), true));
+                }
+            }
+        }
+        entries = calendarEntries.stream()
                 .sorted(Comparator.comparing(CalendarEntry::sortDate))
                 .toList();
-
+        updateAvailabilityInfo();
         setSpacing(16.0);
         setPadding(new Insets(22.0));
         setStyle("-fx-background-color: white; -fx-background-radius: 16px;");
@@ -97,6 +121,9 @@ public final class WeeklyCalendarView extends VBox {
         nextWeekButton.setOnAction(event -> showWeek(weekStart.plusWeeks(1)));
 
         weekLabel.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #17233c;");
+        weekSummaryLabel.setWrapText(true);
+        weekSummaryLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #526078;"
+                + " -fx-padding: 8px 10px; -fx-background-color: #f8f9fc; -fx-background-radius: 8px;");
         HBox.setHgrow(weekLabel, Priority.ALWAYS);
         HBox toolbar = new HBox(10.0, weekLabel, previousWeekButton, todayButton, nextWeekButton);
         toolbar.setAlignment(Pos.CENTER_LEFT);
@@ -122,7 +149,7 @@ public final class WeeklyCalendarView extends VBox {
         weekScrollPane.setMaxHeight(Double.MAX_VALUE);
         VBox.setVgrow(weekScrollPane, Priority.ALWAYS);
 
-        getChildren().setAll(toolbar, availabilityInfo, dayHeaders, weekScrollPane);
+        getChildren().setAll(toolbar, weekSummaryLabel, availabilityInfo, dayHeaders, weekScrollPane);
         showWeek(weekStart);
     }
 
@@ -131,6 +158,7 @@ public final class WeeklyCalendarView extends VBox {
         LocalDate weekEnd = weekStart.plusDays(6);
         weekLabel.setText("Semaine du " + weekStart.format(WEEK_FORMAT)
                 + " au " + weekEnd.format(WEEK_FORMAT));
+        updateWeekSummary(weekEnd.plusDays(1));
 
         dayHeaders.getChildren().clear();
         dayColumns.getChildren().clear();
@@ -139,7 +167,6 @@ public final class WeeklyCalendarView extends VBox {
         timeAxisHeader.setPrefWidth(TIME_AXIS_WIDTH);
         timeAxisHeader.setMaxWidth(TIME_AXIS_WIDTH);
         dayHeaders.getChildren().add(timeAxisHeader);
-
         for (int dayIndex = 0; dayIndex < 7; dayIndex++) {
             LocalDate date = weekStart.plusDays(dayIndex);
             boolean isToday = date.equals(LocalDate.now());
@@ -159,6 +186,43 @@ public final class WeeklyCalendarView extends VBox {
             dayColumns.getChildren().add(dayColumn);
         }
         dayColumns.setMinWidth(0.0);
+    }
+
+    private void updateWeekSummary(LocalDate weekEndExclusive) {
+        long courseMeetings = entries.stream()
+                .filter(CalendarEntry::courseMeeting)
+                .filter(entry -> overlapsWeek(entry, weekEndExclusive))
+                .count();
+        long evaluations = entries.stream()
+                .filter(entry -> !entry.courseMeeting())
+                .filter(entry -> overlapsWeek(entry, weekEndExclusive))
+                .count();
+        String summary = courseMeetings + " séance(s) de cours cette semaine · " + evaluations
+                + " évaluation(s).";
+        if (courseMeetings == 0) {
+            summary += " Aucun horaire de cours n'est affiché pour cette semaine.";
+        }
+        List<String> scheduleWarnings = warnings.stream()
+                .filter(warning -> warning.toLowerCase(Locale.ROOT).contains("horaire"))
+                .limit(3)
+                .toList();
+        if (!scheduleWarnings.isEmpty()) {
+            summary += " " + String.join(" ", scheduleWarnings);
+            if (warnings.stream().filter(warning -> warning.toLowerCase(Locale.ROOT).contains("horaire")).count()
+                    > scheduleWarnings.size()) {
+                summary += " D'autres avertissements sont disponibles dans les journaux.";
+            }
+        }
+        weekSummaryLabel.setText(summary);
+    }
+
+    private boolean overlapsWeek(CalendarEntry entry, LocalDate weekEndExclusive) {
+        if (entry.start() == null) {
+            return !entry.end().toLocalDate().isBefore(weekStart)
+                    && entry.end().toLocalDate().isBefore(weekEndExclusive);
+        }
+        return entry.start().toLocalDate().isBefore(weekEndExclusive)
+                && !entry.end().toLocalDate().isBefore(weekStart);
     }
 
     private Pane createTimeAxis() {
@@ -455,7 +519,10 @@ public final class WeeklyCalendarView extends VBox {
         CalendarEntry entry = segment.entry();
         VBox card = new VBox(2.0);
         card.setPadding(new Insets(5.0));
-        card.setStyle("-fx-background-color: white; -fx-background-radius: 7px;"
+        card.setStyle(entry.courseMeeting()
+                ? "-fx-background-color: #e9f8f1; -fx-background-radius: 7px;"
+                + " -fx-border-color: #b8e4cd; -fx-border-radius: 7px; -fx-border-width: 1px;"
+                : "-fx-background-color: white; -fx-background-radius: 7px;"
                 + " -fx-border-color: #dce1ff; -fx-border-radius: 7px; -fx-border-width: 1px;");
 
         Label title = new Label(entry.title() == null || entry.title().isBlank()
@@ -477,10 +544,25 @@ public final class WeeklyCalendarView extends VBox {
         card.getChildren().add(time);
         Tooltip.install(card, new Tooltip(title.getText()
                 + (entry.course() == null || entry.course().isBlank() ? "" : "\n" + entry.course())
+                + (entry.detail() == null || entry.detail().isBlank() ? "" : "\n" + entry.detail())
                 + "\n" + (entry.start() == null
                 ? "Échéance : " + entry.end().format(DATE_TIME_FORMAT)
                 : entry.start().format(DATE_TIME_FORMAT) + " – " + entry.end().format(DATE_TIME_FORMAT))));
         return card;
+    }
+
+    private static String scheduleLocation(PlageHoraire plage) {
+        List<String> details = new ArrayList<>();
+        if (plage.lieu() != null && !plage.lieu().isBlank()) {
+            details.add(plage.lieu());
+        }
+        if (plage.local() != null && !plage.local().isBlank()) {
+            details.add("Local " + plage.local());
+        }
+        if (plage.adresseComplete() != null && !plage.adresseComplete().isBlank()) {
+            details.add(plage.adresseComplete());
+        }
+        return String.join(" — ", details);
     }
 
     private static Button navigationButton(String text, String accessibleText) {
@@ -495,7 +577,8 @@ public final class WeeklyCalendarView extends VBox {
         return value.isEmpty() ? value : value.substring(0, 1).toUpperCase(Locale.FRENCH) + value.substring(1);
     }
 
-    private record CalendarEntry(LocalDateTime start, LocalDateTime end, String title, String course) {
+    private record CalendarEntry(LocalDateTime start, LocalDateTime end, String title, String course,
+                                 String detail, boolean courseMeeting) {
         private LocalDateTime sortDate() {
             return start == null ? end : start;
         }
