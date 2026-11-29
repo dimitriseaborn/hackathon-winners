@@ -126,4 +126,8 @@ public class Cours {
 
         return ponderationTotale;
     }
+
+    public void ajouterRemises(List<Evaluation> listeEvaluations) {
+        evaluations.addAll(listeEvaluations);
+    }
 }

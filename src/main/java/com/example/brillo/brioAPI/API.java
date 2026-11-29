@@ -41,7 +41,9 @@ public class API {
                                 MessageFormat.format("https://apis.brioeducation.ca/sites/sites/-/resultats?idutilisateur={0}&codesession={2}&idorganisation={1}", userID, ulavalID, session))),
                 ListeCours.class
         );
-        return listeCours.elements().stream().map(element -> new Cours(element.idSite(), element.nomSite(), element.noteCumuleePubliee().valeur(), -1)).toList();
+        List<Cours> cours = listeCours.elements().stream().map(element -> new Cours(element.idSite(), element.nomSite(), element.noteCumuleePubliee().valeur(), -1)).toList();
+        cours.forEach(cour -> cour.ajouterRemises(getListeEvaluations(cour.getId())));
+        return cours;
     }
 
     public List<Evaluation> getListeEvaluations(String idCour) {
