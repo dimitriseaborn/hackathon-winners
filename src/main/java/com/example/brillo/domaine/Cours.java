@@ -12,6 +12,7 @@ public class Cours {
     private double noteActuelle;
     private double noteEsperee;
     private final List<Evaluation> evaluations;
+    private final List<PlageHoraire> plagesHoraires;
 
     // Constructeur
     public Cours(String id, String nom, double noteActuelle,
@@ -28,6 +29,7 @@ public class Cours {
         setNoteActuelle(noteActuelle);
         setNoteEsperee(noteEsperee);
         this.evaluations = new ArrayList<>();
+        this.plagesHoraires = new ArrayList<>();
     }
 
     // Getters
@@ -53,6 +55,10 @@ public class Cours {
 
     public List<Evaluation> getEvaluations() {
         return List.copyOf(evaluations);
+    }
+
+    public List<PlageHoraire> getPlagesHoraires() {
+        return List.copyOf(plagesHoraires);
     }
 
     // Setters
@@ -140,5 +146,9 @@ public class Cours {
 
     public void ajouterRemises(List<Evaluation> listeEvaluations) {
         evaluations.addAll(listeEvaluations);
+    }
+
+    public void ajouterPlagesHoraires(List<PlageHoraire> plagesHoraires) {
+        this.plagesHoraires.addAll(plagesHoraires);
     }
 }

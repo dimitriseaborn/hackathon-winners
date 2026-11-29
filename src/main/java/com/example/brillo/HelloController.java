@@ -88,7 +88,8 @@ public class HelloController {
     private final List<AssignmentCard> assignmentCards = new ArrayList<>();
 
     public void init_controlleur() {
-        cours = api.getListeCours(SESSION_COURANTE, s -> {});
+        List<String> calendarWarnings = new ArrayList<>();
+        cours = api.getListeCours(SESSION_COURANTE, calendarWarnings::add);
         populateCourseGoals();
         assignmentCards.clear();
 
@@ -105,10 +106,10 @@ public class HelloController {
         assignmentsContainer.getChildren().setAll(
                 assignmentCards.stream().map(card -> card.root).toList());
         updateAssignmentCount();
-        installNavigationTabs();
+        installNavigationTabs(calendarWarnings);
     }
 
-    private void installNavigationTabs() {
+    private void installNavigationTabs(List<String> calendarWarnings) {
         Node greetingHeader = dashboardContent.getChildren().get(0);
         List<Node> dashboardSections = new ArrayList<>(
                 dashboardContent.getChildren().subList(1, dashboardContent.getChildren().size()));
@@ -121,7 +122,8 @@ public class HelloController {
         dashboardTabContent.getChildren().setAll(dashboardSections);
 
         Tab dashboardTab = new Tab("Tableau de bord", dashboardTabContent);
-        calendrier = new WeeklyCalendarView(cours, this::actualiserPlanningCalendrier);
+        calendrier = new WeeklyCalendarView(cours, calendarWarnings, List.of(),
+                this::actualiserPlanningCalendrier);
         Tab calendarTab = new Tab("Calendrier", calendrier);
         dashboardTab.setClosable(false);
         calendarTab.setClosable(false);
@@ -258,7 +260,7 @@ public class HelloController {
 
             FileChooser fileChooser = new FileChooser();
             fileChooser.setTitle("Enregistrer le calendrier");
-            fileChooser.setInitialFileName("evaluations.ics");
+            fileChooser.setInitialFileName("cours-et-evaluations.ics");
             fileChooser.getExtensionFilters().add(
                     new FileChooser.ExtensionFilter("Fichier calendrier iCalendar (*.ics)", "*.ics"));
             File file = fileChooser.showSaveDialog(assignmentsContainer.getScene().getWindow());
@@ -271,20 +273,25 @@ public class HelloController {
             List<Evaluation> evaluations = cours.stream()
                     .flatMap(cour -> cour.getEvaluations().stream())
                     .toList();
+            long seancesCours = cours.stream()
+                    .flatMap(cour -> cour.getPlagesHoraires().stream())
+                    .mapToLong(plage -> plage.occurrences().size())
+                    .sum();
             Files.writeString(file.toPath(), IcsCalendarExporter.generate(cours), StandardCharsets.UTF_8);
             Alert confirmation = new Alert(warnings.isEmpty() ? Alert.AlertType.INFORMATION : Alert.AlertType.WARNING);
             confirmation.setTitle("Export terminé");
             confirmation.setHeaderText(warnings.isEmpty()
                     ? "Calendrier enregistré"
                     : "Calendrier enregistré avec des avertissements");
-            String content = evaluations.size() + " évaluation(s) exportée(s).";
+            String content = seancesCours + " séance(s) de cours et " + evaluations.size()
+                    + " évaluation(s) exportée(s).";
             if (!warnings.isEmpty()) {
-                content += "\n\nÉvaluations ignorées :\n- " + String.join("\n- ", warnings);
+                content += "\n\nAvertissements :\n- " + String.join("\n- ", warnings);
             }
             confirmation.setContentText(content);
             confirmation.showAndWait();
         } catch (IOException | RuntimeException exception) {
-            showExportError("Impossible de récupérer les évaluations ou d'enregistrer le calendrier : "
+            showExportError("Impossible de récupérer les données ou d'enregistrer le calendrier : "
                     + exception.getMessage());
         }
     }

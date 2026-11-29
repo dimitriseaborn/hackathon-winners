@@ -2,10 +2,14 @@ package com.example.brillo;
 
 import com.example.brillo.domaine.Cours;
 import com.example.brillo.domaine.Evaluation;
+import com.example.brillo.domaine.PlageHoraire;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,6 +48,35 @@ class IcsCalendarExporterTest {
     }
 
     @Test
+    void doesNotExportCourseWithoutEvaluationsAsCalendarEvent() {
+        Cours course = new Cours("math", "Mathématiques", "MAT-1000", 0, 0);
+
+        String calendar = IcsCalendarExporter.generate(List.of(course));
+
+        assertEquals(0, occurrences(calendar, "BEGIN:VEVENT\r\n"));
+    }
+
+    @Test
+    void exportsEachClassAndConnectedLabMeetingDuringItsPeriod() {
+        Cours course = new Cours("glo-2100", "Algorithmes et structures de données",
+                "GLO-2100", 0, 0);
+        course.ajouterPlagesHoraires(List.of(
+                schedule("CLAS", DayOfWeek.THURSDAY, "15:30", "18:20", "Alexandre-Vachon", "VCH-3880"),
+                schedule("LABO", DayOfWeek.FRIDAY, "10:30", "12:20", "Adrien-Pouliot", "PLT-3920")));
+
+        String calendar = IcsCalendarExporter.generate(List.of(course));
+        String unfoldedCalendar = calendar.replace("\r\n ", "");
+
+        assertEquals(30, occurrences(calendar, "BEGIN:VEVENT\r\n"));
+        assertTrue(calendar.contains("DTSTART:20260903T153000\r\n"));
+        assertTrue(calendar.contains("DTEND:20260903T182000\r\n"));
+        assertTrue(calendar.contains("DTSTART:20260904T103000\r\n"));
+        assertTrue(calendar.contains("SUMMARY:GLO-2100 - Algorithmes et structures de données - Laboratoire\r\n"));
+        assertTrue(unfoldedCalendar.contains("VCH-3880"));
+        assertTrue(unfoldedCalendar.contains("PLT-3920"));
+    }
+
+    @Test
     void escapesIcalendarTextAndFoldsLongUtf8Lines() {
         String longName = "Cours, " + "é".repeat(50) + "; final\\";
         Cours course = course("long", longName, "Examen, final", "2026-12-10T09:30:00");
@@ -63,6 +96,14 @@ class IcsCalendarExporterTest {
         course.ajouterRemise(new Evaluation(id + "-evaluation", evaluationName,
                 LocalDateTime.parse(date), 20));
         return course;
+    }
+
+    private static PlageHoraire schedule(String type, DayOfWeek day, String start, String end,
+                                         String venue, String room) {
+        return new PlageHoraire(type,
+                OffsetDateTime.parse("2026-08-31T00:00:00-04:00"),
+                OffsetDateTime.parse("2026-12-11T23:59:59-05:00"),
+                day, LocalTime.parse(start), LocalTime.parse(end), venue, room, "Québec");
     }
 
     private static int occurrences(String text, String value) {
