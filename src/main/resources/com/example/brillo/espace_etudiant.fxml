@@ -120,14 +120,6 @@
                                    text="3 h" />
                     </VBox>
 
-                    <VBox spacing="7.0" HBox.hgrow="ALWAYS">
-                        <Label text="Nombre maximal de cours" />
-
-                        <TextField fx:id="courseCountField"
-                                   promptText="ex. 2"
-                                   text="2" />
-                    </VBox>
-
                     <Button text="Créer mon planning"
                             onAction="#onCreatePlan"
                             style="-fx-background-color: #5363d8;

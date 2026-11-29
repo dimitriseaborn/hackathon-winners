@@ -102,8 +102,6 @@ public class HelloController {
     @FXML
     private TextField availableTimeField;
     @FXML
-    private TextField courseCountField;
-    @FXML
     private VBox plannerResultContainer;
     @FXML
     private VBox dayPlannerContainer;
@@ -188,12 +186,9 @@ public class HelloController {
         try {
             int minutes = parseAvailableMinutes(availableTimeField.getText());
 
-            int nombreMatieres = Integer.parseInt(
-                    courseCountField.getText());
-
             LocalDate aujourdHui = LocalDate.now();
 
-            preferences = new PreferencesUtilisateur(nombreMatieres);
+            preferences = new PreferencesUtilisateur();
 
             preferences.setTempsDisponible(
                     aujourdHui.getDayOfWeek(),

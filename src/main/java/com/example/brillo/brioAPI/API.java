@@ -58,9 +58,22 @@ public class API {
                                 MessageFormat.format("https://apis.brioeducation.ca/sites/sites/-/resultats?idutilisateur={0}&codesession={2}&idorganisation={1}", userID, ulavalID, session))),
                 ListeCours.class
         );
-        List<Cours> cours = listeCours.elements().stream().map(element -> new Cours(element.idSite(), element.nomSite(), element.noteCumuleePubliee() == null ? 0 : element.noteCumuleePubliee().valeur(), 0)).toList();
-        cours.forEach(cour -> cour.ajouterRemises(getListeEvaluations(cour.getId(), cour.getNom(), warnings)));
+        List<Cours> cours = creerCours(listeCours);
+        cours.stream()
+                .filter(cour -> cour.getId() != null && !cour.getId().isBlank())
+                .forEach(cour -> cour.ajouterRemises(getListeEvaluations(cour.getId(), cour.getNom(), warnings)));
         return cours;
+    }
+
+    static List<Cours> creerCours(ListeCours reponse) {
+        if (reponse == null || reponse.elements() == null) {
+            return List.of();
+        }
+        return reponse.elements().stream()
+                .filter(Objects::nonNull)
+                .map(element -> new Cours(element.idSite(), element.nomSite(),
+                        element.noteCumuleePubliee() == null ? 0 : element.noteCumuleePubliee().valeur(), 0))
+                .toList();
     }
 
     public List<Evaluation> getListeEvaluations(String idCour, String nomCours, Consumer<String> warnings) {
@@ -75,6 +88,9 @@ public class API {
 
     static List<Evaluation> mapEvaluations(List<ListeEvaluations.Element> elements, String nomCours,
                                            Consumer<String> warnings) {
+        if (elements == null) {
+            return List.of();
+        }
         List<Evaluation> evaluations = new ArrayList<>();
         for (ListeEvaluations.Element element : elements) {
             try {
