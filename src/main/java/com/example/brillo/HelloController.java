@@ -84,7 +84,7 @@ public class HelloController {
     @FXML
     private Label plannerDateLabel;
     @FXML
-    private Label plannedTimeLabel;
+    private Label availableTimeLabel;
     @FXML
     private Label plannedCoursesLabel;
 
@@ -155,7 +155,7 @@ public class HelloController {
                     minutes);
             plannerResultContainer.setVisible(false);
             plannerResultContainer.setManaged(false);
-            displayDayPlanner();
+            displayDayPlanner(minutes);
 
             System.out.println("Temps disponible : " + minutes);
             System.out.println("Nombre maximal de cours : "
@@ -309,7 +309,7 @@ public class HelloController {
     }
 
 
-    private void displayDayPlanner() {
+    private void displayDayPlanner(int minutesDisponibles) {
 
         plannerDateLabel.setText(
                 LocalDate.now().format(
@@ -317,10 +317,10 @@ public class HelloController {
                                 "EEEE d MMMM yyyy",
                                 Locale.FRENCH)));
 
-        // Données fictives temporaires
-        plannedTimeLabel.setText(formatDuration(180));
-        plannedCoursesLabel.setText("2");
+        plannedCoursesLabel.setText(Integer.toString(preferences.getNombreMaxMatieres()));
+        availableTimeLabel.setText(formatDuration(minutesDisponibles));
 
+        // Données fictives temporaires
         studySessionsContainer.getChildren().clear();
 
         studySessionsContainer.getChildren().addAll(
