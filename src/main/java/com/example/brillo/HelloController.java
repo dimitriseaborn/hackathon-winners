@@ -1,6 +1,6 @@
 package com.example.brillo;
 
-import com.example.brillo.brioAPI.API;
+import com.example.brillo.brioAPI.BrioAPI;
 import com.example.brillo.brioAPI.EchelleCoteConverter;
 import com.example.brillo.brioAPI.dto.EchelleCote;
 import com.example.brillo.brioAPI.dto.ListeSession;
@@ -44,6 +44,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
@@ -67,7 +68,7 @@ import static java.time.LocalDateTime.now;
 
 public class HelloController {
 
-    private API api;
+    private BrioAPI api;
     private static final String SESSION_COURANTE = "A26";
     private List<Cours> cours = new ArrayList<>();
     private WeeklyCalendarView calendrier;
@@ -76,6 +77,11 @@ public class HelloController {
     @FXML
     private VBox assignmentsContainer;
     @FXML
+    private Label assignmentCountLabel;
+    @FXML
+    private VBox updatesContainer;
+    @FXML
+    private Label updatesCountLabel;
     private VBox courseGoalsContainer;
     @FXML
     private VBox dashboardContent;
@@ -93,7 +99,9 @@ public class HelloController {
     public void init_controlleur() {
         List<String> calendarWarnings = new ArrayList<>();
         cours = api.getListeCours(SESSION_COURANTE, calendarWarnings::add);
-        populateCourseGoals();
+        Map<String, ResultatsCours.Element> resultsByCourse = new HashMap<>();
+        populateCourseGoals(resultsByCourse);
+        populateNewSinceLastVisit(resultsByCourse);
         assignmentCards.clear();
 
         for (Cours matiere : cours) {
@@ -137,10 +145,10 @@ public class HelloController {
         dashboardContent.getChildren().setAll(greetingHeader, tabs);
     }
 
-    private void populateCourseGoals() {
+    private void populateCourseGoals(Map<String, ResultatsCours.Element> resultsByCourse) {
         courseGoalsContainer.getChildren().clear();
         for (Cours course : cours) {
-            updateCurrentCourseGrade(course);
+            updateCurrentCourseGrade(course, resultsByCourse);
             EchelleCote echelle = null;
             if (course.getId() != null && !course.getId().isBlank()) {
                 try {
@@ -159,17 +167,85 @@ public class HelloController {
         ajusterLargeurMinimale();
     }
 
-    private void updateCurrentCourseGrade(Cours course) {
+    private void updateCurrentCourseGrade(Cours course, Map<String, ResultatsCours.Element> resultsByCourse) {
         try {
             ResultatsCours results = api.getResultatsCours(course.getId());
-            course.setNoteActuelle(results == null || results.element() == null
-                    ? 0
-                    : results.element().moyenneEnPourcentage());
+            if (results == null || results.element() == null) {
+                course.setNoteActuelle(0);
+                return;
+            }
+            resultsByCourse.put(course.getId(), results.element());
+            course.setNoteActuelle(results.element().moyenneEnPourcentage());
         } catch (RuntimeException exception) {
             course.setNoteActuelle(0);
             System.err.println("Impossible de récupérer les résultats de " + course.getNom()
                     + " : " + exception.getMessage());
         }
+    }
+
+    private void populateNewSinceLastVisit(Map<String, ResultatsCours.Element> resultsByCourse) {
+        updatesContainer.getChildren().clear();
+        String accountId = null;
+        if (api != null && api.getUserInfo() != null) {
+            accountId = api.getUserInfo().sub();
+            if ((accountId == null || accountId.isBlank()) && api.getUserInfo().identite() != null) {
+                accountId = api.getUserInfo().identite().idUtilisateur();
+            }
+        }
+
+        try {
+            Path snapshotPath = NewSinceLastVisitTracker.defaultSnapshotPath(accountId, SESSION_COURANTE);
+            NewSinceLastVisitTracker.TrackingResult result = new NewSinceLastVisitTracker(snapshotPath)
+                    .update(accountId, SESSION_COURANTE, cours, resultsByCourse);
+            List<NewSinceLastVisitTracker.Update> updates = result.updates();
+            updatesCountLabel.setText(updates.size() + (updates.size() == 1 ? " nouveauté" : " nouveautés"));
+
+            if (result.status() == NewSinceLastVisitTracker.Status.BASELINE_CREATED) {
+                addUpdateMessage("Le suivi local commence. Les nouveautés apparaîtront à votre prochaine visite.");
+                return;
+            }
+            if (result.status() == NewSinceLastVisitTracker.Status.NO_DATA) {
+                addUpdateMessage("Les données de cours sont indisponibles. L’historique local a été conservé.");
+                return;
+            }
+            if (updates.isEmpty()) {
+                addUpdateMessage("Aucune nouveauté depuis votre dernière visite.");
+                return;
+            }
+
+            int visibleUpdates = Math.min(updates.size(), 8);
+            for (int index = 0; index < visibleUpdates; index++) {
+                updatesContainer.getChildren().add(createUpdateCard(updates.get(index)));
+            }
+            if (updates.size() > visibleUpdates) {
+                addUpdateMessage("Et " + (updates.size() - visibleUpdates) + " autre(s) changement(s).");
+            }
+        } catch (IOException | RuntimeException exception) {
+            updatesCountLabel.setText("Indisponible");
+            addUpdateMessage("Impossible de mettre à jour le suivi local.");
+            System.err.println("Impossible de mettre à jour le suivi local : " + exception.getMessage());
+        }
+    }
+
+    private VBox createUpdateCard(NewSinceLastVisitTracker.Update update) {
+        VBox card = new VBox(4.0);
+        card.setStyle("-fx-background-color: #f8f9fc; -fx-background-radius: 10px; -fx-padding: 12px;");
+        Label title = new Label(update.title());
+        title.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #29364d;");
+        Label course = new Label(update.courseName());
+        course.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #5363d8;");
+        Label details = new Label(update.details());
+        details.setWrapText(true);
+        details.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748b;");
+        card.getChildren().setAll(title, course, details);
+        return card;
+    }
+
+    private void addUpdateMessage(String message) {
+        Label label = new Label(message);
+        label.setWrapText(true);
+        label.setStyle("-fx-font-size: 13px; -fx-text-fill: #64748b;");
+        updatesContainer.getChildren().add(label);
     }
 
     private HBox createCourseGoalRow(Cours course, EchelleCote echelle) {
@@ -636,11 +712,11 @@ public class HelloController {
         return (int) minutes;
     }
 
-    public API getApi() {
+    public BrioAPI getApi() {
         return api;
     }
 
-    public void setApi(API api) {
+    public void setApi(BrioAPI api) {
         this.api = api;
         String userName = api == null || api.getUserInfo() == null ? null : api.getUserInfo().name();
         boolean hasName = userName != null && !userName.isBlank();

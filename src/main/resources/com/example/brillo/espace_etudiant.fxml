@@ -31,6 +31,21 @@
                         styleClass="dashboard-section" stylesheets="@espace_etudiant.css">
                 <graphic>
                     <HBox alignment="CENTER_LEFT" spacing="10.0">
+                        <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;"
+                               text="Depuis votre dernière visite" />
+                        <Label fx:id="updatesCountLabel" style="-fx-background-color: #eef0ff; -fx-background-radius: 12px; -fx-padding: 6px 10px; -fx-text-fill: #5363d8; -fx-font-size: 12px;"
+                               text="0 nouveauté" />
+                    </HBox>
+                </graphic>
+                <content>
+                    <VBox fx:id="updatesContainer" spacing="10.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;" />
+                </content>
+            </TitledPane>
+
+            <TitledPane expanded="true" collapsible="true"
+                        styleClass="dashboard-section" stylesheets="@espace_etudiant.css">
+                <graphic>
+                    <HBox alignment="CENTER_LEFT" spacing="10.0">
                         <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Remises à venir" />
                     </HBox>
                 </graphic>

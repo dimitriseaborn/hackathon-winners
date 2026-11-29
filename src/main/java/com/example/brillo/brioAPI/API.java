@@ -21,7 +21,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
-public class API {
+public class API implements BrioAPI {
     private HttpClient client;
     private Config config;
     private AtomicReference<String> token;
