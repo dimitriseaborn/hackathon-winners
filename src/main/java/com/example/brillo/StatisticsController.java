@@ -18,9 +18,12 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.Locale;
 
 public class StatisticsController {
     private Statistiques statistiques;
@@ -102,7 +105,7 @@ public class StatisticsController {
         long evaluationsTerminees = statistiques.evaluationsTerminees(coursId);
         completedEvaluationsLabel.setText(String.valueOf(evaluationsTerminees));
         boolean coursARisque = statistiques.coursARisque().stream().anyMatch(c -> c.getId().equals(coursId));
-        goalsAtRiskLabel.setText(coursARisque ? "1" : "0");
+        goalsAtRiskLabel.setText(goalStatusText(cours, coursARisque));
         simulatorContainer.getChildren().clear();
         Label moyenneFinaleLabel = new Label();
         moyenneFinaleLabel.setStyle("-fx-font-weight: bold;");
@@ -112,6 +115,13 @@ public class StatisticsController {
         simulatorContainer.getChildren().add(moyenneFinaleLabel);
         actualiserMoyenneFinale(coursId, moyenneFinaleLabel);
         createProgressChart(coursId, selectedCourse);
+    }
+
+    static String goalStatusText(Cours cours, boolean coursARisque) {
+        String statut = coursARisque ? "Pas en voie d'atteindre l'objectif" : "En voie d'atteindre l'objectif";
+        String objectif = new DecimalFormat("0.##", DecimalFormatSymbols.getInstance(Locale.FRENCH))
+                .format(cours.getNoteEsperee());
+        return statut + " · objectif : " + objectif + " %";
     }
 
     private VBox createSimulationCard(Evaluation evaluation, String coursId, Label moyenneFinaleLabel) {

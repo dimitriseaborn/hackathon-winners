@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Objects;
 import java.util.LinkedHashMap;
-import com.example.brillo.brioAPI.dto.EvaluationsDetails;
+import com.example.brillo.brioAPI.dto.ResultatsCours;
 
 public class Statistiques {
     public record PointCourbe(LocalDate date, double toi, Double moyenneClasse) {}
@@ -18,16 +18,17 @@ public class Statistiques {
     private LocalDate dateFinSession;
     private final Map<String, List<PointCourbe>> historique = new HashMap<>();
     private final Map<String, Double> objectifs = new HashMap<>();
-    private final Map<String, EvaluationsDetails> detailsEvaluations;
+    private final Map<String, ResultatsCours.Element> resultatsCours;
 
     public Statistiques(List<Cours> cours, LocalDate dateFinSession) {
         this(cours, dateFinSession, Map.of());
     }
 
-    public Statistiques(List<Cours> cours, LocalDate dateFinSession, Map<String, EvaluationsDetails> detailsEvaluations) {
+    public Statistiques(List<Cours> cours, LocalDate dateFinSession,
+                        Map<String, ResultatsCours.Element> resultatsCours) {
         this.cours = new ArrayList<>(Objects.requireNonNull(cours));
         this.dateFinSession = Objects.requireNonNull(dateFinSession);
-        this.detailsEvaluations = new HashMap<>(Objects.requireNonNull(detailsEvaluations));
+        this.resultatsCours = new HashMap<>(Objects.requireNonNull(resultatsCours));
     }
 
     public void setCours(List<Cours> cours){
@@ -60,10 +61,15 @@ public class Statistiques {
 
     public double moyenneCours(String coursId){
             Cours cours = getCours(coursId);
+            ResultatsCours.Element resultats = resultatsCours.get(coursId);
+            if (resultats != null && resultats.ponderationCumulee() != null
+                    && resultats.ponderationCumulee().valeur() > 0) {
+                return resultats.moyenneEnPourcentage();
+            }
             double sommePonderee = 0;
             double poidsNotes = 0;
             for (Evaluation evaluation : evaluationsUniques(cours)) {
-                Double note = notePubliee(evaluation.getId());
+                Double note = notePubliee(cours, evaluation.getId());
                 if (note != null) {
                     double ponderation = evaluation.getPonderation();
                     sommePonderee += note * ponderation;
@@ -111,7 +117,7 @@ public class Statistiques {
             for (Evaluation evaluation : evaluationsUniques(cours)) {
                 double ponderation = evaluation.getPonderation();
                 poidsTotal += ponderation;
-                Double note = notePubliee(evaluation.getId());
+                Double note = notePubliee(cours, evaluation.getId());
                 if (note == null) {
                     note = hypotheses.getOrDefault(evaluation.getId(), 75.0);
                 }
@@ -191,18 +197,21 @@ public class Statistiques {
         return new ArrayList<>(uniques.values());
     }
 
-    private Double notePubliee(String evaluationId) {
-        EvaluationsDetails details = detailsEvaluations.get(evaluationId);
-        if (details == null) {
+    private Double notePubliee(Cours cours, String evaluationId) {
+        ResultatsCours.Element resultats = resultatsCours.get(cours.getId());
+        if (resultats == null || resultats.resultatsEvaluationsApprenantAbrege() == null) {
             return null;
         }
-        if (details.notePourcentageAjustee() != null) {
-            return details.notePourcentageAjustee().valeur();
-        }
-        if (details.notePourcentage() != null) {
-            return details.notePourcentage().valeur();
-        }
-        return null;
+        return resultats.resultatsEvaluationsApprenantAbrege().stream()
+                .filter(Objects::nonNull)
+                .filter(resultat -> Objects.equals(resultat.idEvaluation(), evaluationId))
+                .map(resultat -> resultat.notePourcentageAjustee() != null
+                        ? resultat.notePourcentageAjustee() : resultat.notePourcentage())
+                .filter(Objects::nonNull)
+                .mapToDouble(ResultatsCours.ValeurNote::valeur)
+                .boxed()
+                .findFirst()
+                .orElse(null);
     }
 
 

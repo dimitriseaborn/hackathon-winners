@@ -51,7 +51,7 @@
                     </VBox>
                     <VBox spacing="8.0" style="-fx-background-color: #f8f9fc; -fx-background-radius: 11px; -fx-padding: 16px;" HBox.hgrow="ALWAYS">
                         <Label style="-fx-font-size: 12px; -fx-text-fill: #718096;" text="Objectifs en danger" wrapText="true" />
-                        <Label fx:id="goalsAtRiskLabel" style="-fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: #d97742;" text="--" />
+                        <Label fx:id="goalsAtRiskLabel" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #d97742;" text="--" wrapText="true" />
                     </VBox>
                 </HBox>
             </VBox>
