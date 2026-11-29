@@ -43,10 +43,13 @@ public final class IcsCalendarExporter {
 
     private static void appendEvent(StringBuilder calendar, Cours cour, Evaluation evaluation, String timestamp) {
         LocalDateTime dueDate = evaluation.getDateEvaluation();
+        LocalDateTime startDate = evaluation.getDateDebut() == null
+                ? dueDate.minusHours(1)
+                : evaluation.getDateDebut();
         appendLine(calendar, "BEGIN:VEVENT");
         appendLine(calendar, "UID:" + eventUid(cour, evaluation));
         appendLine(calendar, "DTSTAMP:" + timestamp);
-        appendLine(calendar, "DTSTART:" + LOCAL_DATE_TIME_FORMAT.format(dueDate.minusHours(1)));
+        appendLine(calendar, "DTSTART:" + LOCAL_DATE_TIME_FORMAT.format(startDate));
         appendLine(calendar, "DTEND:" + LOCAL_DATE_TIME_FORMAT.format(dueDate));
         appendLine(calendar, "SUMMARY:" + escapeText(cour.getNom() + " - " + evaluation.getNom()));
         appendLine(calendar, "DESCRIPTION:" + escapeText("Échéance à "
