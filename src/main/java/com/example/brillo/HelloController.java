@@ -59,6 +59,11 @@ import javafx.scene.control.ScrollPane;
 import java.time.format.DateTimeFormatter;
 
 import static java.time.LocalDateTime.now;
+import javafx.scene.Parent;
+import com.example.brillo.domaine.Statistiques;
+import com.example.brillo.brioAPI.dto.EvaluationsDetails;
+import java.util.HashMap;
+import java.util.Map;
 
 public class HelloController {
 
@@ -71,7 +76,7 @@ public class HelloController {
             new AssignmentInfo("Exercices de grammaire", "Français", "Dans 3 jours", 10),
             new AssignmentInfo("Préparer la présentation", "Anglais", "Dans 5 jours", 30)
     );
-    /*
+    private List<Cours> cours;
     private PreferencesUtilisateur preferences;
     */
     private List<Cours> cours = new ArrayList<>();
@@ -145,6 +150,14 @@ public class HelloController {
                         evaluation,
                         matiere.getNom());
 
+    public void init_controlleur() {
+        //todo ne pas mettre les remises deja passee
+        cours = api.getListeCours("A26", s -> {});
+        for (Cours c : cours) {
+            List<Evaluation> evaluations = c.getEvaluations();
+            c.ajouterRemises(evaluations);
+            for (Evaluation info : evaluations) {
+                AssignmentCard card = new AssignmentCard(info, c.getNom());
                 assignmentCards.add(card);
             }
         }
@@ -247,10 +260,29 @@ public class HelloController {
 
     @FXML
     private void onOpenStatistics() throws IOException {
+        Map<String, EvaluationsDetails> detailsEvaluations = new HashMap<>();
+        for (Cours c : cours) {
+            for (Evaluation evaluation : c.getEvaluations()) {
+                try {
+                    EvaluationsDetails details = api.getEvaluationDetails(evaluation.getId());
+                    if (details != null) {
+                        detailsEvaluations.put(evaluation.getId(), details);
+                    }
+                } catch (RuntimeException exception) {
+                    System.err.println("Impossible de récupérer la note de " + evaluation.getNom() + " : " + exception.getMessage());
+                }
+            }
+        }
         FXMLLoader loader = new FXMLLoader(HelloController.class.getResource("statistiques.fxml"));
+        Parent root = loader.load();
+        StatisticsController controller = loader.getController();
+        Statistiques statistiques = new Statistiques(cours, LocalDate.of(2026, 12, 13), detailsEvaluations);
+        controller.setStatistiques(statistiques);
         Stage statisticsStage = new Stage();
         statisticsStage.initOwner((Stage) statisticsButton.getScene().getWindow());
         statisticsStage.setTitle("Study Flow · Mes statistiques");
+        statisticsStage.setScene(new Scene(root, 1240, 900));
+        statisticsStage.setMinWidth(1240);
         Scene scene = new Scene(loader.load(), 1240, 900);
         statisticsStage.setScene(scene);
         statisticsStage.setMinHeight(820);
@@ -784,6 +816,13 @@ public class HelloController {
         }
 
         private void saveConfiguration() {
+            estimatedHours = estimatedTimeSlider.getValue();
+            progressPercent = (int) Math.round(progressSlider.getValue());
+            int tempsPrevu = (int) Math.round(estimatedHours * 60);
+            info.configurer(tempsPrevu, progressPercent);
+            configured = true;
+            statusLabel.setText("Configurée · " + formatNumber(estimatedHours) + " h · " + progressPercent + " % fait");
+            statusLabel.setStyle("-fx-background-color: #e6f7ed;" + "-fx-background-radius: 10px;" + "-fx-padding: 6px 9px;" + "-fx-text-fill: #27834b;" + "-fx-font-size: 11px;");
             int minutes;
             try {
                 minutes = parseEstimatedMinutes(estimatedTimeField.getText());
