@@ -7,7 +7,6 @@ import com.example.brillo.domaine.Evaluation;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,7 +40,7 @@ class APIResponseMappingTest {
     }
 
     @Test
-    void skipsEvaluationsWhenDatesAreMissing() throws Exception {
+    void createsEvaluationsWhenNestedAttributesAreNull() throws Exception {
         ListeEvaluations response = jsonMapper.readValue("""
                 {"elements":[null, {
                   "idEvaluation":null,
@@ -55,19 +54,22 @@ class APIResponseMappingTest {
                 }]}
                 """, ListeEvaluations.class);
 
-        List<String> warnings = new ArrayList<>();
-        List<Evaluation> evaluations = API.mapEvaluations(response.elements(), "Mathématiques", warnings::add);
+        List<Evaluation> evaluations = API.creerEvaluations(response);
 
-        assertEquals(List.of(), evaluations);
-        assertEquals(3, warnings.size());
+        assertEquals(2, evaluations.size());
+        assertNull(evaluations.getFirst().getId());
+        assertNull(evaluations.getFirst().getNom());
+        assertNull(evaluations.getFirst().getDateEvaluation());
+        assertEquals(0.0, evaluations.getFirst().getPonderation());
+        assertNull(evaluations.get(1).getDateEvaluation());
+        assertEquals(12.5, evaluations.get(1).getPonderation());
     }
 
     @Test
     void createsNoEvaluationsWhenElementsAreNull() throws Exception {
         ListeEvaluations response = jsonMapper.readValue("{\"elements\":null}", ListeEvaluations.class);
 
-        List<String> warnings = new ArrayList<>();
-        assertEquals(List.of(), API.mapEvaluations(response.elements(), "Mathématiques", warnings::add));
-        assertEquals(List.of(), warnings);
+        assertEquals(List.of(), API.creerEvaluations(response));
+        assertEquals(List.of(), API.creerEvaluations(null));
     }
 }

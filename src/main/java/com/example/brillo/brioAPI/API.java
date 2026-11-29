@@ -65,17 +65,6 @@ public class API {
         return cours;
     }
 
-    static List<Cours> creerCours(ListeCours reponse) {
-        if (reponse == null || reponse.elements() == null) {
-            return List.of();
-        }
-        return reponse.elements().stream()
-                .filter(Objects::nonNull)
-                .map(element -> new Cours(element.idSite(), element.nomSite(),
-                        element.noteCumuleePubliee() == null ? 0 : element.noteCumuleePubliee().valeur(), 0))
-                .toList();
-    }
-
     public List<Evaluation> getListeEvaluations(String idCour, String nomCours, Consumer<String> warnings) {
         if (idCour == null || idCour.isBlank()) {
             return List.of();
@@ -122,9 +111,6 @@ public class API {
 
     static List<Evaluation> mapEvaluations(List<ListeEvaluations.Element> elements, String nomCours,
                                            Consumer<String> warnings) {
-        if (elements == null) {
-            return List.of();
-        }
         List<Evaluation> evaluations = new ArrayList<>();
         if (elements == null) {
             return evaluations;
