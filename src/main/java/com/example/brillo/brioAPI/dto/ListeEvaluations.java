@@ -1,10 +1,11 @@
 package com.example.brillo.brioAPI.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.time.OffsetDateTime;
 import java.util.List;
-
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record ListeEvaluations(
         @JsonProperty("position") int position,
         @JsonProperty("nbResultatsCourant") int nbResultatsCourant,
@@ -13,6 +14,7 @@ public record ListeEvaluations(
         @JsonProperty("positionMaximale") int positionMaximale,
         @JsonProperty("elements") List<Element> elements
 ) {
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Element(
             @JsonProperty("idEvaluation") String idEvaluation,
             @JsonProperty("idSite") String idSite,
@@ -41,10 +43,10 @@ public record ListeEvaluations(
             @JsonProperty("typeCreationEquipe") String typeCreationEquipe
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Ponderation(@JsonProperty("valeur") double valeur) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ParametresEvaluationGroupe(
             @JsonProperty("idEvaluation") String idEvaluation,
             @JsonProperty("idGroupe") String idGroupe,
@@ -54,7 +56,7 @@ public record ListeEvaluations(
             @JsonProperty("lieu") String lieu
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record PeriodeEvaluation(
             @JsonProperty("horodateDebut") OffsetDateTime horodateDebut,
             @JsonProperty("horodateFin") OffsetDateTime horodateFin,

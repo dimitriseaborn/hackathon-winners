@@ -1,10 +1,11 @@
 package com.example.brillo.brioAPI.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.time.OffsetDateTime;
 import java.util.List;
-
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record EvaluationsDetails(
         @JsonProperty("element") Element element,
         @JsonProperty("idUtilisateur") String idUtilisateur,
@@ -23,11 +24,12 @@ public record EvaluationsDetails(
         @JsonProperty("hasCommentaireRetroaction") boolean hasCommentaireRetroaction,
         @JsonProperty("resultatEquipeApprenant") ResultatEquipeApprenant resultatEquipeApprenant
 ) {
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Element(
             @JsonProperty("utilisateur") Utilisateur utilisateur
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Utilisateur(
             @JsonProperty("idUtilisateur") String idUtilisateur,
             @JsonProperty("prenom") String prenom,
@@ -37,7 +39,7 @@ public record EvaluationsDetails(
             @JsonProperty("typeUtilisateurSite") String typeUtilisateurSite
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record NoteEvaluation(
             @JsonProperty("idResultatMethodeCorrection") String idResultatMethodeCorrection,
             @JsonProperty("idMethodeCorrection") String idMethodeCorrection,
@@ -51,6 +53,7 @@ public record EvaluationsDetails(
     ) {
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record CritereEvaluation(
             @JsonProperty("idResultatMethodeCorrectionApprenant") String idResultatMethodeCorrectionApprenant,
             @JsonProperty("idCritereMethodeCorrectionEvaluation") String idCritereMethodeCorrectionEvaluation,
@@ -59,16 +62,16 @@ public record EvaluationsDetails(
             @JsonProperty("note") ValeurNote note
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ValeurNote(@JsonProperty("valeur") double valeur) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record Autorisations(
             @JsonProperty("idUtilisateur") String idUtilisateur,
             @JsonProperty("actionsAutorisees") List<String> actionsAutorisees
     ) {
     }
-
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ResultatEquipeApprenant(
             @JsonProperty("idEquipe") String idEquipe,
             @JsonProperty("nom") String nom

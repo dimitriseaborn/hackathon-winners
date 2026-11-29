@@ -9,16 +9,25 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Objects;
+import java.util.LinkedHashMap;
+import com.example.brillo.brioAPI.dto.EvaluationsDetails;
 
 public class Statistiques {
     public record PointCourbe(LocalDate date, double toi, Double moyenneClasse) {}
     private List<Cours> cours;
     private LocalDate dateFinSession;
     private final Map<String, List<PointCourbe>> historique = new HashMap<>();
+    private final Map<String, Double> objectifs = new HashMap<>();
+    private final Map<String, EvaluationsDetails> detailsEvaluations;
 
-    public Statistiques(List<Cours> cours, LocalDate dateFinSession){
-        this.cours = cours;
-        this.dateFinSession = dateFinSession;
+    public Statistiques(List<Cours> cours, LocalDate dateFinSession) {
+        this(cours, dateFinSession, Map.of());
+    }
+
+    public Statistiques(List<Cours> cours, LocalDate dateFinSession, Map<String, EvaluationsDetails> detailsEvaluations) {
+        this.cours = new ArrayList<>(Objects.requireNonNull(cours));
+        this.dateFinSession = Objects.requireNonNull(dateFinSession);
+        this.detailsEvaluations = new HashMap<>(Objects.requireNonNull(detailsEvaluations));
     }
 
     public void setCours(List<Cours> cours){
@@ -26,20 +35,56 @@ public class Statistiques {
         );
     }
 
+    public List<Cours> getCours() {
+        return List.copyOf(cours);
+    }
+
     public void setDateFinSession(LocalDate dateFinSession){
         this.dateFinSession = Objects.requireNonNull(dateFinSession, "La date de fin de session ne peut pas être nulle.");
     }
 
-    public double moyenneCours(String coursID){
-        return getCours(coursID).getNoteActuelle();
+    public void setObjectif(String coursId, double objectif){
+        getCours(coursId);
+        validerNote(objectif);
+        objectifs.put(coursId, objectif);
+    }
+
+    public boolean objectifDefini(String coursId) {
+        return objectifDe(getCours(coursId)) >= 0;
+    }
+
+    public double objectif(String coursId) {
+        return objectifDe(getCours(coursId));
+    }
+
+
+    public double moyenneCours(String coursId){
+            Cours cours = getCours(coursId);
+            double sommePonderee = 0;
+            double poidsNotes = 0;
+            for (Evaluation evaluation : evaluationsUniques(cours)) {
+                Double note = notePubliee(evaluation.getId());
+                if (note != null) {
+                    double ponderation = evaluation.getPonderation();
+                    sommePonderee += note * ponderation;
+                    poidsNotes += ponderation;
+                }
+            }
+            if (poidsNotes == 0) {
+                return 0;
+            }
+            return sommePonderee / poidsNotes;
     }
 
     public double moyenneTotale() {
-        return cours.stream().mapToDouble(Cours::getNoteActuelle).average().orElse(0);
+        if (cours.isEmpty()) {
+            return 0;
+        }
+        return cours.stream().mapToDouble(c -> moyenneCours(c.getId())).average().orElse(0);
     }
 
     public long evaluationRestante(){
-        return cours.stream().flatMap(c -> c.getEvaluations().stream()).filter(r -> r.estConfiguree() && !r.estTerminee() && !r.estEnRetard()).count();
+        return cours.stream().flatMap(c -> evaluationsUniques(c).stream()).filter(e -> !e.estTerminee()).count();
     }
 
     public List<Cours> coursARisque() {
@@ -51,41 +96,37 @@ public class Statistiques {
     }
 
     public List<Evaluation> evaluationsRestantes(String coursId) {
-        return getCours(coursId).getEvaluations().stream().filter(r -> r.estConfiguree() && !r.estTerminee() && !r.estEnRetard()).toList();
+        return evaluationsUniques(getCours(coursId)).stream().filter(e -> !e.estTerminee()).toList();
+    }
+
+    public long evaluationsTerminees(String coursId) {
+        return evaluationsUniques(getCours(coursId)).stream().filter(Evaluation::estTerminee).count();
     }
 
     public double simuler(String coursId, Map<String, Double> hypotheses) {
-        Cours cours = getCours(coursId);
-        Objects.requireNonNull(hypotheses, "Les hypothèses ne peuvent pas être nulles.");
-        double poidsTotal = poidsTotal(cours);
-        if (poidsTotal == 0) {
-            return cours.getNoteActuelle();
-        }
-        double somme = cours.getNoteActuelle() * poidsAcquis(cours);
-        for (Evaluation r : cours.getEvaluations()) {
-            if (!r.estTerminee()) {
-                double note;
-                if (hypotheses.containsKey(r.getId())) {
-                    Double hypothese = hypotheses.get(r.getId());
-                    if (hypothese == null) {
-                        throw new IllegalArgumentException(
-                                "Une hypothèse ne peut pas être nulle."
-                        );
-                    }
-                    note = hypothese;
-                } else {
-                    note = cours.getNoteActuelle();
+            Cours cours = getCours(coursId);
+            Objects.requireNonNull(hypotheses, "Les hypothèses ne peuvent pas être nulles.");
+            double sommePonderee = 0;
+            double poidsTotal = 0;
+            for (Evaluation evaluation : evaluationsUniques(cours)) {
+                double ponderation = evaluation.getPonderation();
+                poidsTotal += ponderation;
+                Double note = notePubliee(evaluation.getId());
+                if (note == null) {
+                    note = hypotheses.getOrDefault(evaluation.getId(), 75.0);
                 }
                 validerNote(note);
-                somme += note * r.getPonderation();
+                sommePonderee += note * ponderation;
             }
-        }
-        return somme / poidsTotal;
+            if (poidsTotal == 0) {
+                return moyenneCours(coursId);
+            }
+            return sommePonderee / poidsTotal;
     }
 
     public OptionalDouble noteNecessaire(String coursId) {
         Cours cours = getCours(coursId);
-        if (cours.objectifAtteint()) {
+        if (cours.getNoteActuelle() >= objectifDe(cours)) {
             return OptionalDouble.of(0);
         }
         double poidsTotal = poidsTotal(cours);
@@ -93,8 +134,8 @@ public class Statistiques {
         if (poidsRestant <= 0) {
             return OptionalDouble.empty();
         }
-        double requis = (cours.getNoteEsperee() * poidsTotal - cours.getNoteActuelle() * poidsAcquis(cours)) / poidsRestant;
-        if (!Double.isFinite(requis) || requis > 100) {
+        double requis = (objectifDe(cours) * poidsTotal - cours.getNoteActuelle() * poidsAcquis(cours)) / poidsRestant;
+        if (!Double.isFinite(requis)) {
             return OptionalDouble.empty();
         }
         return OptionalDouble.of(Math.max(0, requis));
@@ -117,13 +158,19 @@ public class Statistiques {
         return cours.stream().filter(c -> c.getId().equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("Cours introuvable: " + id));
     }
 
-    private double poidsTotal(Cours c) {
-        return c.getEvaluations().stream().mapToDouble(Evaluation::getPonderation).sum();
+    private double objectifDe(Cours c) {
+        Double choisi = objectifs.get(c.getId());
+        return choisi != null ? choisi : c.getNoteEsperee();
     }
 
-    private double poidsAcquis(Cours c) {
-        return c.getEvaluations().stream().filter(Evaluation::estTerminee).mapToDouble(Evaluation::getPonderation).sum();
+    private double poidsTotal(Cours cours) {
+        return evaluationsUniques(cours).stream().mapToDouble(Evaluation::getPonderation).sum();
     }
+
+    private double poidsAcquis(Cours cours) {
+        return evaluationsUniques(cours).stream().filter(Evaluation::estTerminee).mapToDouble(Evaluation::getPonderation).sum();
+    }
+
 
     private void validerNote(double note) {
         if (!Double.isFinite(note) || note < 0 || note > 100) {
@@ -132,5 +179,31 @@ public class Statistiques {
             );
         }
     }
+
+    private List<Evaluation> evaluationsUniques(Cours cours) {
+        Map<String, Evaluation> uniques = new LinkedHashMap<>();
+        for (Evaluation evaluation : cours.getEvaluations()) {
+            Evaluation existante = uniques.get(evaluation.getId());
+            if (existante == null || (!existante.estConfiguree() && evaluation.estConfiguree())) {
+                uniques.put(evaluation.getId(), evaluation);
+            }
+        }
+        return new ArrayList<>(uniques.values());
+    }
+
+    private Double notePubliee(String evaluationId) {
+        EvaluationsDetails details = detailsEvaluations.get(evaluationId);
+        if (details == null) {
+            return null;
+        }
+        if (details.notePourcentageAjustee() != null) {
+            return details.notePourcentageAjustee().valeur();
+        }
+        if (details.notePourcentage() != null) {
+            return details.notePourcentage().valeur();
+        }
+        return null;
+    }
+
 
 }
