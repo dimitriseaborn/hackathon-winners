@@ -125,7 +125,7 @@ public class HelloController {
 
     public void init_controlleur() {
 
-        cours = api.getListeCours("A26");
+        cours = api.getListeCours("A26", s -> {});
 
         assignmentCards.clear();
         assignmentsContainer.getChildren().clear();
@@ -133,7 +133,7 @@ public class HelloController {
         for (Cours matiere : cours) {
 
             List<Evaluation> evaluations =
-                    api.getListeEvaluations(matiere.getId());
+                    api.getListeEvaluations(matiere.getId(), matiere.getNom(), s -> {});
 
             for (Evaluation evaluation : evaluations) {
 
