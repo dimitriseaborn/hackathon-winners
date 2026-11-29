@@ -24,6 +24,8 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import com.example.brillo.domaine.PreferencesUtilisateur;
 import java.time.LocalDate;
+import javafx.scene.control.ProgressBar;
+import java.time.format.DateTimeFormatter;
 
 public class HelloController {
 
@@ -75,6 +77,16 @@ public class HelloController {
     private TextField courseCountField;
     @FXML
     private VBox plannerResultContainer;
+    @FXML
+    private VBox dayPlannerContainer;
+    @FXML
+    private VBox studySessionsContainer;
+    @FXML
+    private Label plannerDateLabel;
+    @FXML
+    private Label plannedTimeLabel;
+    @FXML
+    private Label plannedCoursesLabel;
 
     private final List<AssignmentCard> assignmentCards = new ArrayList<>();
 
@@ -112,6 +124,9 @@ public class HelloController {
         configureDayButton.setVisible(false);
         configureDayButton.setManaged(false);
 
+        dayPlannerContainer.setVisible(false);
+        dayPlannerContainer.setManaged(false);
+
         dayConfigurationContainer.setVisible(true);
         dayConfigurationContainer.setManaged(true);
     }
@@ -138,6 +153,9 @@ public class HelloController {
             preferences.setTempsDisponible(
                     LocalDate.now().getDayOfWeek(),
                     minutes);
+            plannerResultContainer.setVisible(false);
+            plannerResultContainer.setManaged(false);
+            displayDayPlanner();
 
             System.out.println("Temps disponible : " + minutes);
             System.out.println("Nombre maximal de cours : "
@@ -183,6 +201,157 @@ public class HelloController {
         assignmentCountLabel.setText(configuredCount + (configuredCount == 1 ? " remise configurée / " : " remises configurées / ")
                 + assignmentCards.size());
     }
+
+
+    private HBox createStudySessionCard(
+            String cours,
+            String evaluation,
+            String echeance,
+            int duree,
+            double progression,
+            String couleur) {
+
+        HBox card = new HBox(15);
+        card.setAlignment(Pos.CENTER_LEFT);
+
+        card.setStyle(
+                "-fx-background-color: #f8f9fc;" +
+                        "-fx-background-radius: 10px;" +
+                        "-fx-padding: 16px;");
+
+        Label courseLabel = new Label(
+                cours.toUpperCase(Locale.ROOT));
+
+        courseLabel.setStyle(
+                "-fx-font-size: 11px;" +
+                        "-fx-font-weight: bold;" +
+                        "-fx-text-fill: " + couleur + ";");
+
+        Label evaluationLabel = new Label(evaluation);
+
+        evaluationLabel.setStyle(
+                "-fx-font-size: 15px;" +
+                        "-fx-font-weight: bold;" +
+                        "-fx-text-fill: #29364d;");
+
+        Label deadlineLabel = new Label(
+                "Échéance : " + echeance);
+
+        deadlineLabel.setStyle(
+                "-fx-font-size: 12px;" +
+                        "-fx-text-fill: #8994a8;");
+
+        ProgressBar progressBar =
+                new ProgressBar(progression / 100.0);
+
+        progressBar.setMaxWidth(Double.MAX_VALUE);
+        progressBar.setStyle("-fx-accent: " + couleur + ";");
+
+        Label progressLabel =
+                new Label(formatNumber(progression) + " %");
+
+        HBox progressRow =
+                new HBox(10, progressBar, progressLabel);
+
+        progressRow.setAlignment(Pos.CENTER_LEFT);
+
+        HBox.setHgrow(progressBar, Priority.ALWAYS);
+
+        VBox information = new VBox(
+                6,
+                courseLabel,
+                evaluationLabel,
+                deadlineLabel,
+                progressRow);
+
+        HBox.setHgrow(information, Priority.ALWAYS);
+
+        Label durationTitle = new Label("À travailler");
+
+        Label durationLabel =
+                new Label(formatDuration(duree));
+
+        durationLabel.setStyle(
+                "-fx-font-size: 20px;" +
+                        "-fx-font-weight: bold;" +
+                        "-fx-text-fill: #5363d8;");
+
+        VBox durationBox = new VBox(
+                5, durationTitle, durationLabel);
+
+        durationBox.setAlignment(Pos.CENTER);
+
+        durationBox.setStyle(
+                "-fx-background-color: #eef0ff;" +
+                        "-fx-background-radius: 8px;" +
+                        "-fx-padding: 12px;");
+
+        card.getChildren().addAll(
+                information, durationBox);
+
+        return card;
+    }
+
+    private String formatDuration(int minutes) {
+
+        int heures = minutes / 60;
+        int reste = minutes % 60;
+
+        if (heures == 0) {
+            return reste + " min";
+        }
+
+        if (reste == 0) {
+            return heures + " h";
+        }
+
+        return heures + " h " + reste;
+    }
+
+
+    private void displayDayPlanner() {
+
+        plannerDateLabel.setText(
+                LocalDate.now().format(
+                        DateTimeFormatter.ofPattern(
+                                "EEEE d MMMM yyyy",
+                                Locale.FRENCH)));
+
+        // Données fictives temporaires
+        plannedTimeLabel.setText(formatDuration(180));
+        plannedCoursesLabel.setText("2");
+
+        studySessionsContainer.getChildren().clear();
+
+        studySessionsContainer.getChildren().addAll(
+
+                createStudySessionCard(
+                        "Mathématiques",
+                        "Révision du chapitre 6",
+                        "Demain",
+                        105,
+                        35,
+                        "#5363d8"),
+
+                createStudySessionCard(
+                        "Biologie",
+                        "Compte rendu de laboratoire",
+                        "Dans 2 jours",
+                        75,
+                        20,
+                        "#329b85")
+        );
+
+        // Masquer le formulaire
+        dayConfigurationContainer.setVisible(false);
+        dayConfigurationContainer.setManaged(false);
+
+        // Afficher le planning
+        dayPlannerContainer.setVisible(true);
+        dayPlannerContainer.setManaged(true);
+    }
+
+
 
     private static Double parsePercentage(String text) {
         if (text == null || text.isBlank()) {
