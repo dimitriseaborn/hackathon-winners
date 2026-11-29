@@ -30,6 +30,10 @@ public class API {
         this.userID = userInfo.identite().idUtilisateur();
     }
 
+    public UserInfo getUserInfo() {
+        return userInfo;
+    }
+
     public List<Cours> getListeCours(String session) {
         ListeCours listeCours =  sendRequest(
                 HttpRequest.newBuilder()
