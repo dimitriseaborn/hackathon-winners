@@ -31,9 +31,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+
 import com.example.brillo.domaine.PreferencesUtilisateur;
+
 import java.time.LocalDate;
+
 import javafx.scene.control.ProgressBar;
+
 import java.time.format.DateTimeFormatter;
 
 import static java.time.LocalDateTime.now;
@@ -111,12 +115,14 @@ public class HelloController {
 
     }
 
-    public void init_controlleur(){
-        Cours premierCours = api.getListeCours("A26", s -> {}).getFirst();
-        for (Evaluation info : api.getListeEvaluations(premierCours.getId(), premierCours.getNom(), s -> {})) {
-            AssignmentCard card = new AssignmentCard(info,premierCours.getNom());
-            assignmentCards.add(card);
-            assignmentsContainer.getChildren().add(card.root);
+    public void init_controlleur() {
+        //todo ne pas mettre les remises deja passee
+        for (Cours cours : api.getListeCours("A26", s -> {})) {
+            for (Evaluation info : api.getListeEvaluations(cours.getId(), cours.getNom(), s -> {})) {
+                AssignmentCard card = new AssignmentCard(info, cours.getNom());
+                assignmentCards.add(card);
+                assignmentsContainer.getChildren().add(card.root);
+            }
         }
         updateAssignmentCount();
     }
@@ -425,7 +431,6 @@ public class HelloController {
         dayPlannerContainer.setVisible(true);
         dayPlannerContainer.setManaged(true);
     }
-
 
 
     private static Double parsePercentage(String text) {
