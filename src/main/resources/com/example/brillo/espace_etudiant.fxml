@@ -94,27 +94,64 @@
         </VBox>
     </HBox>
 
-    <VBox spacing="16.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
-        <VBox spacing="4.0">
-            <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Mon planning du jour" />
-            <Label style="-fx-font-size: 12px; -fx-text-fill: #8994a8;" text="Définissez votre disponibilité et vos priorités" />
-        </VBox>
-        <HBox alignment="CENTER_LEFT" spacing="14.0">
-            <VBox spacing="7.0" HBox.hgrow="ALWAYS">
-                <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #526078;" text="Temps disponible aujourd'hui" />
-                <TextField fx:id="availableTimeField" promptText="ex. 3,5 heures" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: #fbfcfe;" text="3" />
+        <VBox spacing="16.0" alignment="CENTER"
+              style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
+
+            <Button fx:id="configureDayButton"
+                    onAction="#onConfigureDay"
+                    text="Configurer ma journée"
+                    style="-fx-background-color: #5363d8; -fx-background-radius: 8px; -fx-padding: 12px 18px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" />
+
+            <VBox fx:id="dayConfigurationContainer"
+                  spacing="16.0"
+                  visible="false"
+                  managed="false">
+
+                <HBox alignment="CENTER_LEFT" spacing="14.0">
+
+                    <VBox spacing="7.0" HBox.hgrow="ALWAYS">
+                        <Label text="Temps disponible (heures)" />
+
+                        <TextField fx:id="availableTimeField"
+                                   promptText="ex. 3,5"
+                                   text="3" />
+                    </VBox>
+
+                    <VBox spacing="7.0" HBox.hgrow="ALWAYS">
+                        <Label text="Nombre maximal de cours" />
+
+                        <TextField fx:id="courseCountField"
+                                   promptText="ex. 2"
+                                   text="2" />
+                    </VBox>
+
+                    <Button text="Créer mon planning"
+                            onAction="#onCreatePlan"
+                            style="-fx-background-color: #5363d8;
+                       -fx-background-radius: 8px;
+                       -fx-padding: 12px 18px;
+                       -fx-text-fill: white;
+                       -fx-font-weight: bold;
+                       -fx-cursor: hand;" />
+
+                </HBox>
+
+                <VBox fx:id="plannerResultContainer"
+                      spacing="7.0"
+                      visible="false"
+                      managed="false">
+
+                    <Label text="Résultat suggéré" />
+
+                    <TextArea fx:id="plannerResultArea"
+                              editable="false"
+                              wrapText="true"
+                              prefRowCount="3" />
+
+                </VBox>
+
             </VBox>
-            <VBox spacing="7.0" HBox.hgrow="ALWAYS">
-                <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #526078;" text="Nombre de cours à travailler" />
-                <TextField fx:id="courseCountField" promptText="ex. 3 cours" style="-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-background-color: #fbfcfe;" text="3" />
-            </VBox>
-            <Button onAction="#onCreatePlan" style="-fx-background-color: #5363d8; -fx-background-radius: 8px; -fx-padding: 12px 18px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" text="Créer mon planning" />
-        </HBox>
-        <VBox spacing="7.0">
-            <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #526078;" text="Résultat suggéré" />
-            <TextArea fx:id="plannerResultArea" editable="false" prefRowCount="3" promptText="Les remises configurées apparaîtront ici, triées selon leurs échéances, leurs objectifs de notes et l'avancement." style="-fx-control-inner-background: #f8f9fc; -fx-background-radius: 8px; -fx-border-radius: 8px; -fx-border-color: #e5e9f1; -fx-font-size: 13px;" wrapText="true" />
         </VBox>
-    </VBox>
         </VBox>
     </content>
 </ScrollPane>
