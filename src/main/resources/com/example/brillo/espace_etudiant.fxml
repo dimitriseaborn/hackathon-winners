@@ -35,24 +35,116 @@
                 </content>
             </TitledPane>
 
-            <TitledPane expanded="true"
-                        styleClass="dashboard-section" stylesheets="@espace_etudiant.css">
-                <graphic>
-                    <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;"
-                           text="Objectifs des cours" />
-                </graphic>
-                <content>
-                    <VBox spacing="14.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
-                        <VBox spacing="4.0">
-                            <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Mes cours et objectifs" />
-                        </VBox>
-                        <HBox alignment="BOTTOM_LEFT" spacing="10.0" style="-fx-padding: 0 8px 2px 8px;">
-                            <Label alignment="CENTER" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #8994a8;" text="COURS" HBox.hgrow="ALWAYS" />
-                            <VBox alignment="CENTER" spacing="5.0">
-                                <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #8994a8;" text="NOTE VISÉE" />
-                            </VBox>
-                        </HBox>
-                        <VBox fx:id="courseGoalsContainer" spacing="11.0" style="-fx-background-color: transparent;" />
+        <VBox spacing="16.0" alignment="CENTER"
+              style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
+
+            <Button fx:id="configureDayButton"
+                    onAction="#onConfigureDay"
+                    text="Configurer ma journée"
+                    style="-fx-background-color: #5363d8; -fx-background-radius: 8px; -fx-padding: 12px 18px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" />
+
+            <VBox fx:id="dayConfigurationContainer"
+                  spacing="16.0"
+                  visible="false"
+                  managed="false">
+
+                <HBox alignment="CENTER_LEFT" spacing="14.0">
+
+                    <VBox spacing="7.0" HBox.hgrow="ALWAYS">
+                        <Label text="Temps disponible" />
+
+                        <TextField fx:id="availableTimeField"
+                                   promptText="ex. 4 h 30 min"
+                                   text="3 h" />
+                    </VBox>
+
+                    <Button text="Créer mon planning"
+                            onAction="#onCreatePlan"
+                            style="-fx-background-color: #5363d8;
+                       -fx-background-radius: 8px;
+                       -fx-padding: 12px 18px;
+                       -fx-text-fill: white;
+                       -fx-font-weight: bold;
+                       -fx-cursor: hand;" />
+
+                </HBox>
+
+                <VBox fx:id="plannerResultContainer"
+                      spacing="7.0"
+                      visible="false"
+                      managed="false">
+
+                    <Label text="Résultat suggéré" />
+
+                    <TextArea fx:id="plannerResultArea"
+                              editable="false"
+                              wrapText="true"
+                              prefRowCount="3" />
+
+                </VBox>
+
+            </VBox>
+        </VBox>
+
+            <VBox fx:id="dayPlannerContainer"
+                  spacing="18.0"
+                  visible="false"
+                  managed="false">
+
+                <HBox alignment="CENTER_LEFT" spacing="12">
+
+                    <VBox spacing="4" HBox.hgrow="ALWAYS">
+
+                        <Label text="Mon planning du jour"
+                               style="-fx-font-size: 19px;
+                          -fx-font-weight: bold;
+                          -fx-text-fill: #17233c;" />
+
+                        <Label fx:id="plannerDateLabel"
+                               style="-fx-font-size: 12px;
+                          -fx-text-fill: #8994a8;" />
+
+                    </VBox>
+
+                    <Button text="Actualiser le planning"
+                            onAction="#onCreatePlan"
+                            style="-fx-background-color: #5363d8; -fx-background-radius: 8px; -fx-padding: 10px 14px; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;" />
+
+                    <Button text="Modifier la configuration de ma journée"
+                            onAction="#onConfigureDay"
+                            style="-fx-background-color: #eef0ff; -fx-background-radius: 8px; -fx-padding: 10px 14px; -fx-text-fill: #5363d8; -fx-font-weight: bold; -fx-cursor: hand;" />
+
+                </HBox>
+
+                <!-- Statistiques de la journée -->
+
+                <HBox spacing="12">
+
+                    <VBox spacing="6" HBox.hgrow="ALWAYS"
+                          style="-fx-background-color: #e6f7ed;
+                     -fx-background-radius: 12px;
+                     -fx-padding: 16px;">
+
+                        <Label text="Temps disponible" />
+
+                        <Label fx:id="availableTimeLabel"
+                               style="-fx-font-size: 24px;
+                          -fx-font-weight: bold;
+                          -fx-text-fill: #27834b;" />
+                    </VBox>
+
+                    <VBox spacing="6" HBox.hgrow="ALWAYS"
+                          style="-fx-background-color: #f8f9fc;
+                     -fx-background-radius: 12px;
+                     -fx-padding: 16px;">
+
+                        <Label text="Matières" />
+
+                        <Label fx:id="plannedCoursesLabel"
+                               text="2"
+                               style="-fx-font-size: 24px;
+                          -fx-font-weight: bold;
+                          -fx-text-fill: #29364d;" />
                     </VBox>
                 </content>
             </TitledPane>

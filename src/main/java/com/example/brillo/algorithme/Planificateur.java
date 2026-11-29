@@ -3,9 +3,12 @@ package com.example.brillo.algorithme;
 
 import com.example.brillo.domaine.*;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.IntFunction;
+import java.util.function.ToIntBiFunction;
 
 public class Planificateur {
 
@@ -27,158 +30,139 @@ public class Planificateur {
 
         Planning planning = new Planning(dateDebut, dateFin);
 
-        Map<Evaluation, Integer> tempsRestants =
-                new LinkedHashMap<>();
+        Map<Evaluation, Cours> coursParEvaluation = indexerEvaluations(cours);
+        Map<Evaluation, Integer> tempsRestants = initialiserTempsRestants(coursParEvaluation);
 
-        Map<Evaluation, Cours> coursParEvaluation =
-                new LinkedHashMap<>();
+        for (LocalDate jour = dateDebut; !jour.isAfter(dateFin); jour = jour.plusDays(1)) {
+            LocalDate date = jour;
+            int minutes = preferences.getTempsDisponible(date.getDayOfWeek());
+            List<SeanceEtude> blocs = allouer(
+                    minutes, tempsRestants, coursParEvaluation,
+                    ecoulees -> date.atStartOfDay(),
+                    (evaluation, ecoulees) -> date.isBefore(evaluation.getDateEvaluation().toLocalDate())
+                            ? minutes - ecoulees : 0,
+                    (evaluation, disponibles) -> calculerDisponibiliteAvantEcheance(
+                            date, evaluation, preferences, disponibles));
 
-        // Initialisation des évaluations admissibles
-        for (Cours matiere : cours) {
-
-            for (Evaluation evaluation : matiere.getEvaluationsRestantes()) {
-
-                tempsRestants.put(
-                        evaluation,
-                        evaluation.calculerTempsRestant());
-
-                coursParEvaluation.put(evaluation, matiere);
+            Map<Evaluation, Integer> durees = new LinkedHashMap<>();
+            for (SeanceEtude bloc : blocs) {
+                durees.merge(bloc.getRemise(), bloc.getDuree(), Integer::sum);
             }
-        }
-
-        // Parcours des journées
-        LocalDate jour = dateDebut;
-
-        while (!jour.isAfter(dateFin)) {
-
-            planifierJournee(
-                    jour,
-                    preferences,
-                    tempsRestants,
-                    coursParEvaluation,
-                    planning);
-
-            jour = jour.plusDays(1);
+            durees.forEach((evaluation, duree) -> planning.ajouterSeance(
+                    new SeanceEtude(coursParEvaluation.get(evaluation), evaluation, date, duree)));
         }
 
         return planning;
     }
 
-    // Planification d'une journée
-    private void planifierJournee(
-            LocalDate jour,
-            PreferencesUtilisateur preferences,
+    /**
+     * Attribue du travail aux créneaux dans l'ordre chronologique.
+     * Après une insertion, repasser la liste complète conserve les attributions précédentes
+     * si leurs créneaux et les évaluations sont inchangés.
+     */
+    public Map<CreneauEtude, List<SeanceEtude>> genererPlanningParCreneaux(
+            List<Cours> cours, List<CreneauEtude> creneaux) {
+
+        List<CreneauEtude> ordreChronologique = creneaux.stream()
+                .sorted(Comparator.comparing(CreneauEtude::debut))
+                .toList();
+        Map<Evaluation, Cours> coursParEvaluation = indexerEvaluations(cours);
+        Map<Evaluation, Integer> tempsRestants = initialiserTempsRestants(coursParEvaluation);
+        Map<CreneauEtude, List<SeanceEtude>> resultat = new LinkedHashMap<>();
+
+        CreneauEtude precedent = null;
+        for (CreneauEtude creneau : ordreChronologique) {
+            if (precedent != null && creneau.debut().isBefore(precedent.fin())) {
+                throw new IllegalArgumentException("Les créneaux d’étude se chevauchent.");
+            }
+
+            List<SeanceEtude> blocs = allouer(
+                    minutesEntre(creneau.debut(), creneau.fin()),
+                    tempsRestants, coursParEvaluation, creneau.debut()::plusMinutes,
+                    (evaluation, ecoulees) -> minutesEntre(creneau.debut().plusMinutes(ecoulees),
+                            evaluation.getDateEvaluation().isBefore(creneau.fin())
+                                    ? evaluation.getDateEvaluation() : creneau.fin()),
+                    (evaluation, disponibles) -> disponibles);
+            resultat.put(creneau, List.copyOf(blocs));
+            precedent = creneau;
+        }
+
+        return Collections.unmodifiableMap(resultat);
+    }
+
+    private static int minutesEntre(LocalDateTime debut, LocalDateTime fin) {
+        return (int) Math.clamp(Duration.between(debut, fin).toMinutes(), 0, Integer.MAX_VALUE);
+    }
+
+    private static Map<Evaluation, Cours> indexerEvaluations(List<Cours> cours) {
+        Map<Evaluation, Cours> coursParEvaluation = new LinkedHashMap<>();
+        for (Cours matiere : cours) {
+            for (Evaluation evaluation : matiere.getEvaluationsRestantes()) {
+                coursParEvaluation.put(evaluation, matiere);
+            }
+        }
+        return coursParEvaluation;
+    }
+
+    private static Map<Evaluation, Integer> initialiserTempsRestants(Map<Evaluation, Cours> coursParEvaluation) {
+        Map<Evaluation, Integer> tempsRestants = new LinkedHashMap<>();
+        for (Evaluation evaluation : coursParEvaluation.keySet()) {
+            tempsRestants.put(evaluation, evaluation.calculerTempsRestant());
+        }
+        return tempsRestants;
+    }
+
+    private List<SeanceEtude> allouer(
+            int minutes,
             Map<Evaluation, Integer> tempsRestants,
             Map<Evaluation, Cours> coursParEvaluation,
-            Planning planning) {
+            IntFunction<LocalDateTime> dateReference,
+            ToIntBiFunction<Evaluation, Integer> minutesAdmissibles,
+            ToIntBiFunction<Evaluation, Integer> disponibiliteAvantEcheance) {
+        List<SeanceEtude> blocs = new ArrayList<>();
 
-        int tempsDisponible =
-                preferences.getTempsDisponible(jour.getDayOfWeek());
-
-        Set<Cours> coursSelectionnes = new HashSet<>();
-
-        Map<Evaluation, Integer> tempsAttribues =
-                new LinkedHashMap<>();
-
-        while (tempsDisponible > 0) {
-
+        int minutesEcoulees = 0;
+        while (minutesEcoulees < minutes) {
             Evaluation meilleureEvaluation = null;
             double meilleurePriorite = -1;
             int meilleureDuree = 0;
+            LocalDateTime reference = dateReference.apply(minutesEcoulees);
 
-            LocalDateTime dateReference = jour.atStartOfDay();
-
-            // Recherche de la meilleure évaluation
-            for (Evaluation evaluation : tempsRestants.keySet()) {
-
+            for (var entree : tempsRestants.entrySet()) {
+                Evaluation evaluation = entree.getKey();
+                int tempsRestant = entree.getValue();
                 Cours cours = coursParEvaluation.get(evaluation);
-
-                int tempsRestant = tempsRestants.get(evaluation);
-
-                // Vérification de l'admissibilité
                 if (tempsRestant <= 0) {
                     continue;
                 }
 
-                // On ne planifie pas le jour de l'échéance
-                if (!jour.isBefore(
-                        evaluation.getDateEvaluation().toLocalDate())) {
+                int disponibles = minutesAdmissibles.applyAsInt(evaluation, minutesEcoulees);
+                int duree = Math.min(TAILLE_BLOC, tempsRestant);
+                if (disponibles < duree) {
                     continue;
                 }
 
-                // Respect du nombre maximal de matières
-                if (!coursSelectionnes.contains(cours) &&
-                        coursSelectionnes.size() >=
-                                preferences.getNombreMaxMatieres()) {
-                    continue;
-                }
-
-                // Calcul du temps disponible avant l'échéance
-                int disponibiliteAvantEcheance =
-                        calculerDisponibiliteAvantEcheance(
-                                jour,
-                                evaluation,
-                                preferences,
-                                tempsDisponible);
-
-                // Calcul du score
-                double priorite =
-                        calculateurPriorite.calculerPriorite(
-                                cours,
-                                evaluation,
-                                dateReference,
-                                tempsRestant,
-                                disponibiliteAvantEcheance);
-
-                // Sélection de la meilleure évaluation
+                double priorite = calculateurPriorite.calculerPriorite(
+                        cours, evaluation, reference, tempsRestant,
+                        disponibiliteAvantEcheance.applyAsInt(evaluation, disponibles));
                 if (priorite > meilleurePriorite) {
-
                     meilleurePriorite = priorite;
                     meilleureEvaluation = evaluation;
-
-                    meilleureDuree = Math.min(
-                            TAILLE_BLOC,
-                            Math.min(tempsDisponible, tempsRestant));
+                    meilleureDuree = duree;
                 }
             }
 
-            // Aucune évaluation admissible
             if (meilleureEvaluation == null) {
                 break;
             }
 
-            // Ajout du cours aux matières sélectionnées
-            coursSelectionnes.add(
-                    coursParEvaluation.get(meilleureEvaluation));
-
-            // Actualisation du temps restant prévisionnel
-            tempsRestants.put(
-                    meilleureEvaluation,
-                    tempsRestants.get(meilleureEvaluation)
-                            - meilleureDuree);
-
-            // Accumulation du temps attribué
-            tempsAttribues.put(
-                    meilleureEvaluation,
-                    tempsAttribues.getOrDefault(
-                            meilleureEvaluation, 0)
-                            + meilleureDuree);
-
-            // Actualisation du temps disponible
-            tempsDisponible -= meilleureDuree;
+            Cours cours = coursParEvaluation.get(meilleureEvaluation);
+            tempsRestants.put(meilleureEvaluation, tempsRestants.get(meilleureEvaluation) - meilleureDuree);
+            blocs.add(new SeanceEtude(cours, meilleureEvaluation, reference.toLocalDate(), meilleureDuree));
+            minutesEcoulees += meilleureDuree;
         }
 
-        // Création des séances définitives
-        for (Evaluation evaluation : tempsAttribues.keySet()) {
-
-            SeanceEtude seance = new SeanceEtude(
-                    coursParEvaluation.get(evaluation),
-                    evaluation,
-                    jour,
-                    tempsAttribues.get(evaluation));
-
-            planning.ajouterSeance(seance);
-        }
+        return blocs;
     }
 
     // Calcul des disponibilités avant une échéance

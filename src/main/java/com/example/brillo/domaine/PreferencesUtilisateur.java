@@ -8,13 +8,11 @@ import java.util.EnumMap;
 public class PreferencesUtilisateur {
 
     private final Map<DayOfWeek, Integer> disponibilites;
-    private int nombreMaxMatieres;
 
     // Constructeur
-    public PreferencesUtilisateur(int nombreMaxMatieres) {
+    public PreferencesUtilisateur() {
 
         this.disponibilites = new EnumMap<>(DayOfWeek.class);
-        setNombreMaxMatieres(nombreMaxMatieres);
 
         for (DayOfWeek jour : DayOfWeek.values()) {
             disponibilites.put(jour, 0);
@@ -22,10 +20,6 @@ public class PreferencesUtilisateur {
     }
 
     // Getters
-    public int getNombreMaxMatieres() {
-        return nombreMaxMatieres;
-    }
-
     public Map<DayOfWeek, Integer> getDisponibilites() {
         return Map.copyOf(disponibilites);
     }
@@ -35,15 +29,6 @@ public class PreferencesUtilisateur {
     }
 
     // Setters
-    public void setNombreMaxMatieres(int nombreMaxMatieres) {
-        if (nombreMaxMatieres <= 0) {
-            throw new IllegalArgumentException(
-                    "Le nombre de matières doit être supérieur à 0.");
-        }
-
-        this.nombreMaxMatieres = nombreMaxMatieres;
-    }
-
     public void setTempsDisponible(DayOfWeek jour, int duree) {
         if (duree < 0 || duree > 1440) {
             throw new IllegalArgumentException(

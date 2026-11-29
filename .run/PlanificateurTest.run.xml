@@ -1,0 +1,12 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="PlanificateurTest" type="JUnit" factoryName="JUnit">
+    <module name="brillo" />
+    <option name="PACKAGE_NAME" value="com.example.brillo.algorithme" />
+    <option name="MAIN_CLASS_NAME" value="com.example.brillo.algorithme.PlanificateurTest" />
+    <option name="TEST_OBJECT" value="class" />
+    <option name="VM_PARAMETERS" value="--add-reads com.example.brillo=org.junit.jupiter.api --add-opens com.example.brillo/com.example.brillo.algorithme=org.junit.platform.commons" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

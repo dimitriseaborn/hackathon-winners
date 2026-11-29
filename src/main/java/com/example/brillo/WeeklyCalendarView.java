@@ -1,6 +1,7 @@
 package com.example.brillo;
 
 import com.example.brillo.domaine.Cours;
+import com.example.brillo.domaine.PeriodeDisponibilite;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
@@ -8,14 +9,19 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Line;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.paint.Color;
 
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -25,12 +31,15 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.ArrayList;
+import java.util.function.Consumer;
 
 public final class WeeklyCalendarView extends VBox {
     private static final int START_HOUR = 8;
     private static final int END_HOUR = 22;
     private static final int HOURS_PER_DAY = END_HOUR - START_HOUR;
-    private static final double MIN_HOUR_HEIGHT = 36.0;
+    private static final double MIN_HOUR_HEIGHT = 48.0;
     private static final double EVENT_HEIGHT = 58.0;
     private static final double TIME_AXIS_WIDTH = 54.0;
     private static final DateTimeFormatter DAY_FORMAT =
@@ -42,13 +51,30 @@ public final class WeeklyCalendarView extends VBox {
             DateTimeFormatter.ofPattern("EEEE d MMMM yyyy HH:mm", Locale.FRENCH);
 
     private final List<CalendarEntry> entries;
+    private final List<PeriodeDisponibilite> disponibilites = new ArrayList<>();
+    private Map<PeriodeDisponibilite, LibellePlanning> libellesPlanning = Map.of();
+    private final Consumer<List<PeriodeDisponibilite>> availabilityListener;
     private final Label weekLabel = new Label();
+    private final Label availabilityInfo = new Label(
+            "Glissez sur le calendrier pour ajouter une disponibilité; glissez sur une plage bleue pour la retirer.");
     private final HBox dayHeaders = new HBox(8.0);
     private final HBox dayColumns = new HBox(8.0);
     private final DoubleProperty hourHeight = new SimpleDoubleProperty(MIN_HOUR_HEIGHT);
     private LocalDate weekStart = LocalDate.now().with(DayOfWeek.MONDAY);
 
     public WeeklyCalendarView(List<Cours> courses) {
+        this(courses, List.of(), ignored -> {});
+    }
+
+    public WeeklyCalendarView(List<Cours> courses,
+                              Consumer<List<PeriodeDisponibilite>> availabilityListener) {
+        this(courses, List.of(), availabilityListener);
+    }
+
+    public WeeklyCalendarView(List<Cours> courses, List<PeriodeDisponibilite> disponibilites,
+                              Consumer<List<PeriodeDisponibilite>> availabilityListener) {
+        this.availabilityListener = availabilityListener;
+        this.disponibilites.addAll(disponibilites);
         entries = courses.stream()
                 .flatMap(course -> course.getEvaluations().stream()
                         .filter(evaluation -> evaluation.getDateFin() != null)
@@ -74,6 +100,7 @@ public final class WeeklyCalendarView extends VBox {
         HBox.setHgrow(weekLabel, Priority.ALWAYS);
         HBox toolbar = new HBox(10.0, weekLabel, previousWeekButton, todayButton, nextWeekButton);
         toolbar.setAlignment(Pos.CENTER_LEFT);
+        availabilityInfo.setStyle("-fx-font-size: 11px; -fx-text-fill: #718096;");
 
         ScrollPane weekScrollPane = new ScrollPane();
         hourHeight.bind(Bindings.createDoubleBinding(
@@ -95,7 +122,7 @@ public final class WeeklyCalendarView extends VBox {
         weekScrollPane.setMaxHeight(Double.MAX_VALUE);
         VBox.setVgrow(weekScrollPane, Priority.ALWAYS);
 
-        getChildren().setAll(toolbar, dayHeaders, weekScrollPane);
+        getChildren().setAll(toolbar, availabilityInfo, dayHeaders, weekScrollPane);
         showWeek(weekStart);
     }
 
@@ -164,6 +191,7 @@ public final class WeeklyCalendarView extends VBox {
 
     private Pane createDayColumn(LocalDate date) {
         Pane column = new Pane();
+        column.setPickOnBounds(true);
         column.setMinWidth(0.0);
         column.setPrefWidth(140.0);
         column.minHeightProperty().bind(hourHeight.multiply(HOURS_PER_DAY));
@@ -182,6 +210,32 @@ public final class WeeklyCalendarView extends VBox {
                     : javafx.scene.paint.Color.web("#e9edf4"));
             hourLine.setMouseTransparent(true);
             column.getChildren().add(hourLine);
+        }
+
+        List<Label> libellesPlanifies = new ArrayList<>();
+        for (PeriodeDisponibilite periode : disponibilites) {
+            if (periode.debut().toLocalDate().equals(date)) {
+                Rectangle selection = createAvailabilityRectangle(column, periode.debut(), periode.fin());
+                selection.setFill(Color.web("#a9d2ff", 0.62));
+                selection.setStroke(Color.web("#6aa8e8", 0.9));
+                Tooltip.install(selection, new Tooltip("Disponible : "
+                        + periode.debut().format(TIME_FORMAT) + " – " + periode.fin().format(TIME_FORMAT)));
+                column.getChildren().add(selection);
+                LibellePlanning texte = libellesPlanning.get(periode);
+                if (texte != null) {
+                    Label libelle = new Label(texte.resume());
+                    libelle.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #203f70;");
+                    libelle.setTooltip(new Tooltip(texte.detail()));
+                    libelle.setTextOverrun(OverrunStyle.CENTER_ELLIPSIS);
+                    libelle.setMinSize(0, 0);
+                    libelle.setLayoutX(6.0);
+                    libelle.layoutYProperty().bind(selection.layoutYProperty());
+                    libelle.prefHeightProperty().bind(selection.heightProperty());
+                    libelle.prefWidthProperty().bind(Bindings.max(0.0, selection.widthProperty().subtract(8.0)));
+                    libelle.setAlignment(Pos.CENTER_LEFT);
+                    libellesPlanifies.add(libelle);
+                }
+            }
         }
 
         List<CalendarSegment> dayEntries = entries.stream()
@@ -209,6 +263,7 @@ public final class WeeklyCalendarView extends VBox {
         for (PositionedEntry positioned : positionedEntries) {
             CalendarSegment segment = positioned.segment();
             VBox card = createEventCard(segment);
+            card.setMouseTransparent(true);
             card.layoutXProperty().bind(column.widthProperty()
                     .multiply((double) positioned.lane() / laneCount).add(4.0));
             card.prefWidthProperty().bind(column.widthProperty().divide(laneCount).subtract(8.0));
@@ -219,7 +274,152 @@ public final class WeeklyCalendarView extends VBox {
             card.maxHeightProperty().bind(hourHeight.multiply(segment.heightHours()));
             column.getChildren().add(card);
         }
+        column.getChildren().addAll(libellesPlanifies);
+        installSelectionHandlers(column, date);
         return column;
+    }
+
+    private void installSelectionHandlers(Pane column, LocalDate date) {
+        int[] anchorSlot = {-1};
+        int[] endSlot = {-1};
+        boolean[] removing = {false};
+        Rectangle[] preview = {null};
+        column.addEventHandler(MouseEvent.MOUSE_PRESSED, event -> {
+            if (event.getButton() != MouseButton.PRIMARY) {
+                return;
+            }
+            anchorSlot[0] = slotAt(event, column);
+            endSlot[0] = anchorSlot[0] + 1;
+            removing[0] = isSelected(date, anchorSlot[0]);
+            preview[0] = new Rectangle();
+            preview[0].setMouseTransparent(true);
+            preview[0].setFill(removing[0] ? Color.web("#ef7777", 0.2) : Color.web("#a9d2ff", 0.62));
+            preview[0].setStroke(removing[0] ? Color.web("#d94f4f") : Color.web("#6aa8e8"));
+            column.getChildren().add(preview[0]);
+            updateSelectionPreview(column, preview[0], anchorSlot[0], endSlot[0]);
+            event.consume();
+        });
+        column.addEventHandler(MouseEvent.MOUSE_DRAGGED, event -> {
+            if (anchorSlot[0] < 0 || preview[0] == null) {
+                return;
+            }
+            int currentSlot = slotAt(event, column);
+            endSlot[0] = Math.max(anchorSlot[0], currentSlot) + 1;
+            int startSlot = Math.min(anchorSlot[0], currentSlot);
+            updateSelectionPreview(column, preview[0], startSlot, endSlot[0]);
+            event.consume();
+        });
+        column.addEventHandler(MouseEvent.MOUSE_RELEASED, event -> {
+            if (anchorSlot[0] < 0) {
+                return;
+            }
+            int currentSlot = slotAt(event, column);
+            int startSlot = Math.min(anchorSlot[0], currentSlot);
+            int finishSlot = Math.max(anchorSlot[0], currentSlot) + 1;
+            LocalDateTime start = date.atTime(START_HOUR, 0).plusMinutes(startSlot * 15L);
+            LocalDateTime finish = date.atTime(START_HOUR, 0).plusMinutes(finishSlot * 15L);
+            if (removing[0]) {
+                removeAvailability(start, finish);
+            } else {
+                addAvailability(start, finish);
+            }
+            anchorSlot[0] = -1;
+            showWeek(weekStart);
+            availabilityListener.accept(List.copyOf(disponibilites));
+            event.consume();
+        });
+    }
+
+    private int slotAt(MouseEvent event, Pane column) {
+        double y = column.sceneToLocal(event.getSceneX(), event.getSceneY()).getY();
+        double minutesFromStart = Math.max(0.0,
+                Math.min(HOURS_PER_DAY * 60.0 - 0.01, y / hourHeight.get() * 60.0));
+        return (int) (minutesFromStart / 15.0);
+    }
+
+    private void updateSelectionPreview(Pane column, Rectangle preview, int startSlot, int endSlot) {
+        double slotHeight = hourHeight.get() / 4.0;
+        preview.setX(2.0);
+        preview.setY(startSlot * slotHeight);
+        preview.setWidth(Math.max(0.0, column.getWidth() - 4.0));
+        preview.setHeight(Math.max(slotHeight, (endSlot - startSlot) * slotHeight));
+    }
+
+    private Rectangle createAvailabilityRectangle(Pane column, LocalDateTime start, LocalDateTime end) {
+        Rectangle rectangle = new Rectangle();
+        double startOffset = Duration.between(start.toLocalDate().atTime(START_HOUR, 0), start).toMinutes() / 60.0;
+        double duration = Duration.between(start, end).toMinutes() / 60.0;
+        rectangle.layoutYProperty().bind(hourHeight.multiply(startOffset));
+        rectangle.heightProperty().bind(hourHeight.multiply(duration));
+        rectangle.widthProperty().bind(Bindings.createDoubleBinding(
+                () -> Math.max(0.0, column.getWidth() - 4.0), column.widthProperty()));
+        rectangle.setX(2.0);
+        rectangle.setMouseTransparent(true);
+        return rectangle;
+    }
+
+    List<PeriodeDisponibilite> getDisponibilites() {
+        return List.copyOf(disponibilites);
+    }
+
+    void afficherLibellesPlanning(Map<PeriodeDisponibilite, LibellePlanning> libelles) {
+        libellesPlanning = Map.copyOf(libelles);
+        showWeek(weekStart);
+    }
+
+    record LibellePlanning(String resume, String detail) {}
+
+    private boolean isSelected(LocalDate date, int slot) {
+        LocalDateTime time = date.atTime(START_HOUR, 0).plusMinutes(slot * 15L);
+        return disponibilites.stream().anyMatch(periode -> !time.isBefore(periode.debut())
+                && time.isBefore(periode.fin()));
+    }
+
+    private void addAvailability(LocalDateTime start, LocalDateTime end) {
+        disponibilites.add(new PeriodeDisponibilite(start, end));
+        disponibilites.sort(Comparator.comparing(PeriodeDisponibilite::debut));
+        List<PeriodeDisponibilite> merged = new ArrayList<>();
+        for (PeriodeDisponibilite periode : disponibilites) {
+            if (!merged.isEmpty() && !periode.debut().isAfter(merged.getLast().fin())) {
+                PeriodeDisponibilite previous = merged.removeLast();
+                merged.add(new PeriodeDisponibilite(previous.debut(),
+                        periode.fin().isAfter(previous.fin()) ? periode.fin() : previous.fin()));
+            } else {
+                merged.add(periode);
+            }
+        }
+        disponibilites.clear();
+        disponibilites.addAll(merged);
+        updateAvailabilityInfo();
+    }
+
+    private void removeAvailability(LocalDateTime start, LocalDateTime end) {
+        List<PeriodeDisponibilite> remaining = new ArrayList<>();
+        for (PeriodeDisponibilite periode : disponibilites) {
+            if (!periode.debut().isBefore(end) || !periode.fin().isAfter(start)) {
+                remaining.add(periode);
+                continue;
+            }
+            if (periode.debut().isBefore(start)) {
+                remaining.add(new PeriodeDisponibilite(periode.debut(), start));
+            }
+            if (periode.fin().isAfter(end)) {
+                remaining.add(new PeriodeDisponibilite(end, periode.fin()));
+            }
+        }
+        disponibilites.clear();
+        disponibilites.addAll(remaining);
+        updateAvailabilityInfo();
+    }
+
+    private void updateAvailabilityInfo() {
+        int totalMinutes = disponibilites.stream().mapToInt(PeriodeDisponibilite::getDureeMinutes).sum();
+        int hours = totalMinutes / 60;
+        int minutes = totalMinutes % 60;
+        String available = hours + " h" + (minutes == 0 ? "" : " " + minutes + " min");
+        availabilityInfo.setText(disponibilites.isEmpty()
+                ? "Glissez sur le calendrier pour ajouter une disponibilité; glissez sur une plage bleue pour la retirer."
+                : available + " disponibles");
     }
 
     private CalendarSegment createDaySegment(CalendarEntry entry, LocalDate date) {
