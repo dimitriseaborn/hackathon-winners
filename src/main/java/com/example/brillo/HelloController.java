@@ -270,7 +270,14 @@ public class HelloController {
             slider.setShowTickMarks(true);
             slider.setShowTickLabels(false);
         }
+
     }
 
+    public API getApi() {
+        return api;
+    }
 
+    public void setApi(API api) {
+        this.api = api;
+    }
 }
