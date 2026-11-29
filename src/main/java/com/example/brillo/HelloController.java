@@ -16,7 +16,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-
+import com.example.brillo.algorithme.Planificateur;
+import com.example.brillo.domaine.Planning;
+import com.example.brillo.domaine.SeanceEtude;
 import java.io.IOException;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -42,7 +44,12 @@ public class HelloController {
             new AssignmentInfo("Préparer la présentation", "Anglais", "Dans 5 jours", 30)
     );
     private PreferencesUtilisateur preferences;
+    private List<Cours> cours = new ArrayList<>();
 
+    private final Planificateur planificateur =
+            new Planificateur();
+
+    private Planning planning;
     @FXML
     private VBox assignmentsContainer;
     @FXML
@@ -104,13 +111,31 @@ public class HelloController {
 
     }
 
-    public void init_controlleur(){
-        Cours premierCours = api.getListeCours("A26").getFirst();
-        for (Evaluation info : api.getListeEvaluations(premierCours.getId())) {
-            AssignmentCard card = new AssignmentCard(info,premierCours.getNom());
-            assignmentCards.add(card);
-            assignmentsContainer.getChildren().add(card.root);
+    public void init_controlleur() {
+
+        cours = api.getListeCours("A26");
+
+        assignmentCards.clear();
+        assignmentsContainer.getChildren().clear();
+
+        for (Cours matiere : cours) {
+
+            List<Evaluation> evaluations =
+                    api.getListeEvaluations(matiere.getId());
+
+            for (Evaluation evaluation : evaluations) {
+
+                matiere.ajouterRemise(evaluation);
+
+                AssignmentCard card = new AssignmentCard(
+                        evaluation,
+                        matiere.getNom());
+
+                assignmentCards.add(card);
+                assignmentsContainer.getChildren().add(card.root);
+            }
         }
+
         updateAssignmentCount();
     }
 
@@ -156,21 +181,30 @@ public class HelloController {
 
             int minutes = (int) Math.round(heures * 60);
 
+            LocalDate aujourdHui = LocalDate.now();
+
             preferences = new PreferencesUtilisateur(nombreMatieres);
 
             preferences.setTempsDisponible(
-                    LocalDate.now().getDayOfWeek(),
+                    aujourdHui.getDayOfWeek(),
                     minutes);
+
+            // Appel de notre algorithme
+            planning = planificateur.genererPlanning(
+                    cours,
+                    preferences,
+                    aujourdHui,
+                    aujourdHui);
+
             plannerResultContainer.setVisible(false);
             plannerResultContainer.setManaged(false);
-            displayDayPlanner(minutes);
 
-            System.out.println("Temps disponible : " + minutes);
-            System.out.println("Nombre maximal de cours : "
-                    + preferences.getNombreMaxMatieres());
+            displayDayPlanner();
 
         } catch (IllegalArgumentException e) {
-            plannerResultArea.setText("Configuration invalide : " + e.getMessage());
+
+            plannerResultArea.setText(
+                    "Configuration invalide : " + e.getMessage());
 
             plannerResultContainer.setVisible(true);
             plannerResultContainer.setManaged(true);
@@ -205,9 +239,9 @@ public class HelloController {
     }
 
     private void updateAssignmentCount() {
-        long configuredCount = assignmentCards.stream().filter(card -> card.configured).count();
-        assignmentCountLabel.setText(configuredCount + (configuredCount == 1 ? " remise configurée / " : " remises configurées / ")
-                + assignmentCards.size());
+        long configuredCount = assignmentCards.stream()
+                .filter(card -> card.info.estConfiguree())
+                .count();
     }
 
 
@@ -317,38 +351,55 @@ public class HelloController {
     }
 
 
-    private void displayDayPlanner(int minutesDisponibles) {
+    private void displayDayPlanner() {
 
         plannerDateLabel.setText(
-                LocalDate.now().format(
+                planning.getDateDebut().format(
                         DateTimeFormatter.ofPattern(
                                 "EEEE d MMMM yyyy",
                                 Locale.FRENCH)));
 
-        plannedCoursesLabel.setText(Integer.toString(preferences.getNombreMaxMatieres()));
-        availableTimeLabel.setText(formatDuration(minutesDisponibles));
+        // Temps réellement planifié
+        availableTimeLabel.setText(
+                formatDuration(planning.calculerTempsTotal()));
 
-        // Données fictives temporaires
+        // Nombre de matières réellement sélectionnées
+        long nombreCours = planning.getSeances().stream()
+                .map(seance -> seance.getCours().getId())
+                .distinct()
+                .count();
+
+        plannedCoursesLabel.setText(
+                Long.toString(nombreCours));
+
         studySessionsContainer.getChildren().clear();
 
-        studySessionsContainer.getChildren().addAll(
+        // Affichage des séances générées
+        for (SeanceEtude seance : planning.getSeances()) {
 
-                createStudySessionCard(
-                        "Mathématiques",
-                        "Révision du chapitre 6",
-                        "Demain",
-                        105,
-                        35,
-                        "#5363d8"),
+            Cours matiere = seance.getCours();
+            Evaluation evaluation = seance.getRemise();
 
-                createStudySessionCard(
-                        "Biologie",
-                        "Compte rendu de laboratoire",
-                        "Dans 2 jours",
-                        75,
-                        20,
-                        "#329b85")
-        );
+            String echeance = evaluation.getDateEvaluation()
+                    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+            studySessionsContainer.getChildren().add(
+                    createStudySessionCard(
+                            matiere.getNom(),
+                            evaluation.getNom(),
+                            echeance,
+                            seance.getDuree(),
+                            evaluation.getProgression(),
+                            "#5363d8"
+                    )
+            );
+        }
+
+        if (planning.estVide()) {
+
+            studySessionsContainer.getChildren().add(
+                    new Label("Aucune séance à planifier aujourd'hui."));
+        }
 
         // Masquer le formulaire
         dayConfigurationContainer.setVisible(false);
@@ -478,11 +529,31 @@ public class HelloController {
         }
 
         private void saveConfiguration() {
+
             estimatedHours = estimatedTimeSlider.getValue();
-            progressPercent = (int) Math.round(progressSlider.getValue());
-            configured = true;
-            statusLabel.setText("Configurée · " + formatNumber(estimatedHours) + " h · " + progressPercent + " % fait");
-            statusLabel.setStyle("-fx-background-color: #e6f7ed; -fx-background-radius: 10px; -fx-padding: 6px 9px; -fx-text-fill: #27834b; -fx-font-size: 11px;");
+
+            progressPercent =
+                    (int) Math.round(progressSlider.getValue());
+
+            int minutes = (int) Math.round(estimatedHours * 60);
+
+            // Configuration dans le domaine
+            info.configurer(minutes, progressPercent);
+
+            statusLabel.setText(
+                    "Configurée · "
+                            + formatNumber(estimatedHours)
+                            + " h · "
+                            + progressPercent
+                            + " % fait");
+
+            statusLabel.setStyle(
+                    "-fx-background-color: #e6f7ed;" +
+                            "-fx-background-radius: 10px;" +
+                            "-fx-padding: 6px 9px;" +
+                            "-fx-text-fill: #27834b;" +
+                            "-fx-font-size: 11px;");
+
             setEditorVisible(false);
             updateAssignmentCount();
         }
