@@ -110,6 +110,8 @@ public class HelloController {
     private Label availableTimeLabel;
     @FXML
     private Label plannedCoursesLabel;
+    @FXML
+    private Label greetingLabel;
 
     private final List<AssignmentCard> assignmentCards = new ArrayList<>();
 
@@ -651,5 +653,6 @@ public class HelloController {
 
     public void setApi(API api) {
         this.api = api;
+        greetingLabel.setText("Bonjour, " + api.getUserInfo().name() + " 👋");
     }
 }
