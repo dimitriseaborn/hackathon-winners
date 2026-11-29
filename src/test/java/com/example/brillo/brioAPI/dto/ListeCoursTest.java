@@ -1,89 +1,76 @@
 package com.example.brillo.brioAPI.dto;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
-import java.time.OffsetDateTime;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 class ListeCoursTest {
     @Test
-    void deserializesCourseListAndLinkedPeople() throws Exception {
+    void deserializesCourseGradeSummaries() throws Exception {
         String json = """
                 {
                   "position": 0,
-                  "nbResultatsCourant": 1,
+                  "nbResultatsCourant": 2,
                   "nbResultatsTotal": 5,
                   "positionPageSuivante": -1,
                   "positionMaximale": -1,
                   "elements": [{
-                    "idSite": "site-1",
-                    "idUniteOrganisation": "unit-1",
-                    "nomSite": "Probabilités pour l'ingénierie",
-                    "typeSite": "COURS",
-                    "groupeApprenantsPersonnalises": [{
-                      "codeCours": "STT-2920",
-                      "nomCours": "Probabilités pour l'ingénierie",
-                      "codeGroupe": "88939",
-                      "isEnseignant": false
-                    }],
+                    "idUtilisateur": "fbzyaev1560",
                     "typeUtilisateurSite": "APPRENANT",
-                    "periodeParticipationSite": {
-                      "horodateDebut": "2026-08-28T08:17:39.642-04:00",
-                      "horodateFin": "2031-12-10T00:00:00-05:00",
-                      "statut": "EN_COURS",
-                      "enToutTemps": false
-                    },
-                    "idUtilisateurEnseignants": ["teacher-1"],
-                    "affectations": [],
-                    "idUtilisateurPublication": "publisher-1",
-                    "horodatePublication": "2026-08-10T11:20:49.017-04:00",
-                    "suiviModifications": {
-                      "horodateCreation": "2026-08-10T11:20:43.446-04:00",
-                      "horodateModification": "2026-08-28T08:17:39.642-04:00",
-                      "idCreateur": "creator-1",
-                      "idDernierAuteur": "author-1",
-                      "numeroChangement": 319491313125204073
-                    }
-                  }],
-                  "elementsLies": {
-                    "sites.SommairePersonne": {
-                      "teacher-1": {
-                        "idUtilisateur": "teacher-1",
-                        "prenom": "Maxime",
-                        "nom": "Genest",
-                        "courriel": "maxime@example.ca"
-                      },
-                      "teacher-2": {
-                        "idUtilisateur": "teacher-2",
-                        "prenom": "Marc Philippe",
-                        "nom": "Parent",
-                        "courriel": "marc@example.ca",
-                        "urlPhotoProfil": "https://example.ca/photo"
-                      }
-                    }
-                  }
+                    "idSite": "pnhrvbk128",
+                    "nomSite": "Algorithmes et structures de données pour l'ingénierie",
+                    "codeCours": "GLO-2100",
+                    "siteAccessible": true,
+                    "hasFonctionnalitePublierResultatsSite": true,
+                    "nbResultatsPublies": 2,
+                    "nbResultats": 5,
+                    "ponderationCumuleePubliee": {"valeur": 43.0},
+                    "noteCumuleePubliee": {"valeur": 42.16},
+                    "coteProjetee": "A_PLUS"
+                  }, {
+                    "idUtilisateur": "fbzyaev1560",
+                    "typeUtilisateurSite": "APPRENANT",
+                    "idSite": "qhrddla256",
+                    "nomSite": "Génie logiciel orienté objet",
+                    "codeCours": "GLO-2004",
+                    "siteAccessible": true,
+                    "hasFonctionnalitePublierResultatsSite": true,
+                    "nbResultatsPublies": 4,
+                    "nbResultats": 8,
+                    "ponderationCumuleePubliee": {"valeur": 43.0},
+                    "noteCumuleePubliee": {"valeur": 38.68},
+                    "coteProjetee": "A"
+                  }]
                 }
                 """;
 
         ListeCours listeCours = JsonMapper.builder()
                 .findAndAddModules()
-                .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
                 .build()
                 .readValue(json, ListeCours.class);
 
         assertEquals(5, listeCours.nbResultatsTotal());
         assertEquals(-1, listeCours.positionPageSuivante());
-        assertEquals("STT-2920", listeCours.elements().getFirst().groupeApprenantsPersonnalises().getFirst().codeCours());
-        assertEquals(OffsetDateTime.parse("2026-08-28T08:17:39.642-04:00").toInstant(),
-                listeCours.elements().getFirst().periodeParticipationSite().horodateDebut().toInstant());
-        assertEquals(319491313125204073L, listeCours.elements().getFirst().suiviModifications().numeroChangement());
-        assertEquals("Maxime", listeCours.elementsLies().sommairePersonnes().get("teacher-1").prenom());
-        assertNull(listeCours.elementsLies().sommairePersonnes().get("teacher-1").urlPhotoProfil());
-        assertEquals("https://example.ca/photo",
-                listeCours.elementsLies().sommairePersonnes().get("teacher-2").urlPhotoProfil());
+        ListeCours.Element premierCours = listeCours.elements().getFirst();
+        assertEquals("fbzyaev1560", premierCours.idUtilisateur());
+        assertEquals("APPRENANT", premierCours.typeUtilisateurSite());
+        assertEquals("pnhrvbk128", premierCours.idSite());
+        assertEquals("Algorithmes et structures de données pour l'ingénierie", premierCours.nomSite());
+        assertEquals("GLO-2100", premierCours.codeCours());
+        assertEquals(true, premierCours.siteAccessible());
+        assertEquals(true, premierCours.hasFonctionnalitePublierResultatsSite());
+        assertEquals(2, premierCours.nbResultatsPublies());
+        assertEquals(5, premierCours.nbResultats());
+        assertEquals(43.0, premierCours.ponderationCumuleePubliee().valeur());
+        assertEquals(42.16, premierCours.noteCumuleePubliee().valeur());
+        assertEquals("A_PLUS", premierCours.coteProjetee());
+
+        ListeCours.Element deuxiemeCours = listeCours.elements().get(1);
+        assertEquals("qhrddla256", deuxiemeCours.idSite());
+        assertEquals("GLO-2004", deuxiemeCours.codeCours());
+        assertEquals(43.0, deuxiemeCours.ponderationCumuleePubliee().valeur());
+        assertEquals(38.68, deuxiemeCours.noteCumuleePubliee().valeur());
+        assertEquals("A", deuxiemeCours.coteProjetee());
     }
 }

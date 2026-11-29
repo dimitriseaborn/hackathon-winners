@@ -1,6 +1,8 @@
 package com.example.brillo.brioAPI;
 
 import com.example.brillo.brioAPI.dto.*;
+import com.example.brillo.domaine.Cours;
+import com.example.brillo.domaine.Evaluation;
 
 import java.io.IOException;
 import java.net.URI;
@@ -8,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.text.MessageFormat;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class API {
@@ -27,22 +30,24 @@ public class API {
         this.userID = userInfo.identite().idUtilisateur();
     }
 
-    public ListeCours getListeCours(String session) {
-        return sendRequest(
+    public List<Cours> getListeCours(String session) {
+        ListeCours listeCours =  sendRequest(
                 HttpRequest.newBuilder()
                         .uri(URI.create(
-                                MessageFormat.format("https://apis.brioeducation.ca/sites/sommairessitescredites?idutilisateur={0}&codesession={2}&idorganisation={1}&inclurerelations=relationEnseignants&incluresitestravail=true", userID, ulavalID, session))),
+                                MessageFormat.format("https://apis.brioeducation.ca/sites/sites/-/resultats?idutilisateur={0}&codesession={2}&idorganisation={1}", userID, ulavalID, session))),
                 ListeCours.class
         );
+        return listeCours.elements().stream().map(element -> new Cours(element.idSite(), element.nomSite(), element.noteCumuleePubliee().valeur(), -1)).toList();
     }
 
-    public ListeEvaluations getListeEvaluations(String idCour) {
-        return sendRequest(
+    public List<Evaluation> getListeEvaluations(String idCour) {
+        ListeEvaluations evaluations = sendRequest(
                 HttpRequest.newBuilder()
                         .uri(URI.create(
                                 MessageFormat.format("https://apis.brioeducation.ca/sites/sites/{0}/evaluations/?sommativesPonderation=false", idCour))),
                 ListeEvaluations.class
         );
+        return evaluations.elements().stream().map(element -> new Evaluation(element.idEvaluation(), element.titre(), element.periodeDisponibiliteEffective().horodateFin().toLocalDateTime(), element.ponderation().valeur())).toList();
     }
 
 
