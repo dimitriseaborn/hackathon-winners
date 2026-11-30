@@ -36,7 +36,7 @@ public class AuthHandler implements AutoCloseable {
             };
             browserContext.onRequest(captureToken);
             try {
-                browserContext.waitForCondition(() -> !token.get().isEmpty());
+                browserContext.waitForCondition(() -> !token.get().isEmpty(), new BrowserContext.WaitForConditionOptions().setTimeout(0));
             } finally {
                 browserContext.offRequest(captureToken);
             }
