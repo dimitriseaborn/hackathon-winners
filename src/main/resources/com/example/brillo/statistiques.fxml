@@ -22,10 +22,6 @@
 
             <HBox spacing="16.0">
                 <VBox spacing="8.0" style="-fx-background-color: white; -fx-background-radius: 14px; -fx-padding: 16px;" HBox.hgrow="ALWAYS">
-                    <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #526078;" text="Session à observer" />
-                    <ComboBox fx:id="sessionSelector" maxWidth="Infinity" style="-fx-background-radius: 8px;" />
-                </VBox>
-                <VBox spacing="8.0" style="-fx-background-color: white; -fx-background-radius: 14px; -fx-padding: 16px;" HBox.hgrow="ALWAYS">
                     <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #526078;" text="Cours de la session" />
                     <ComboBox fx:id="courseSelector" maxWidth="Infinity" style="-fx-background-radius: 8px;" />
                 </VBox>
@@ -57,22 +53,18 @@
             </VBox>
 
             <VBox spacing="14.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
-                <VBox spacing="5.0">
-                    <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Simulateur de résultats" />
+                <HBox alignment="CENTER_LEFT" spacing="12.0">
+                    <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Simulateur de résultats" HBox.hgrow="ALWAYS" />
+                    <Button fx:id="simulatorToggleButton" onAction="#onToggleSimulator" style="-fx-background-color: #f1f3fb; -fx-background-radius: 8px; -fx-padding: 8px 12px; -fx-text-fill: #5363d8; -fx-font-weight: bold; -fx-cursor: hand;" text="Masquer" />
+                </HBox>
+                <VBox fx:id="simulatorContent" spacing="5.0">
                     <Label style="-fx-font-size: 12px; -fx-text-fill: #8994a8;" text="Ajustez une note fictive pour chaque remise restante du cours." wrapText="true" />
                     <Label style="-fx-font-size: 11px; -fx-text-fill: #8994a8;" text="Maquette seulement : la note attendue et l’atteinte de l’objectif ne sont pas calculées." wrapText="true" />
+                    <VBox fx:id="simulatorContainer" spacing="10.0" />
                 </VBox>
-                <VBox fx:id="simulatorContainer" spacing="10.0" />
             </VBox>
 
-            <VBox spacing="12.0" style="-fx-background-color: white; -fx-background-radius: 16px; -fx-padding: 22px;">
-                <VBox spacing="5.0">
-                    <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #17233c;" text="Évolution temporelle des notes" />
-                    <Label style="-fx-font-size: 12px; -fx-text-fill: #8994a8;" text="Comparaison illustrative de votre note et de la moyenne du groupe." wrapText="true" />
-                </VBox>
-                <VBox fx:id="chartContainer" minHeight="340.0" />
-                <Label style="-fx-font-size: 11px; -fx-text-fill: #8994a8;" text="Courbes d’exemple statiques, sans calcul ni données réelles." wrapText="true" />
-            </VBox>
+            <Region minHeight="80.0" />
         </VBox>
     </content>
 </ScrollPane>

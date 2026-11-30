@@ -78,6 +78,7 @@
             </TitledPane>
             </VBox>
 
+            <Region minHeight="80.0" />
         </VBox>
     </content>
 </ScrollPane>

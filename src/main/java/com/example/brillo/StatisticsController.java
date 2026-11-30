@@ -4,15 +4,11 @@ import com.example.brillo.domaine.Statistiques;
 import com.example.brillo.domaine.Cours;
 import com.example.brillo.domaine.Evaluation;
 import javafx.fxml.FXML;
-import javafx.scene.chart.LineChart;
-import javafx.scene.chart.NumberAxis;
-import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Separator;
 import javafx.scene.control.Slider;
-import javafx.scene.control.TextField;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -31,8 +27,6 @@ public class StatisticsController {
     private String dernierCoursSelectionne;
 
     @FXML
-    private ComboBox<String> sessionSelector;
-    @FXML
     private ComboBox<String> courseSelector;
     @FXML
     private Label selectionSummaryLabel;
@@ -47,15 +41,15 @@ public class StatisticsController {
     @FXML
     private VBox simulatorContainer;
     @FXML
-    private VBox chartContainer;
+    private VBox simulatorContent;
+    @FXML
+    private Button simulatorToggleButton;
     @FXML
     private Button closeButton;
 
     @FXML
     private void initialize() {
-        sessionSelector.setDisable(true);
         courseSelector.setOnAction(event -> refreshStatistics());
-        sessionSelector.setOnAction(event -> refreshStatistics());
     }
 
     public void setStatistiques(Statistiques statistiques) {
@@ -83,6 +77,14 @@ public class StatisticsController {
         ((Stage) closeButton.getScene().getWindow()).close();
     }
 
+    @FXML
+    private void onToggleSimulator() {
+        boolean afficher = !simulatorContent.isVisible();
+        simulatorContent.setVisible(afficher);
+        simulatorContent.setManaged(afficher);
+        simulatorToggleButton.setText(afficher ? "Masquer" : "Afficher");
+    }
+
     private void refreshStatistics() {
         if (statistiques == null || courseSelector.getValue() == null) {
             return;
@@ -108,26 +110,34 @@ public class StatisticsController {
         goalsAtRiskLabel.setText(goalStatusText(cours, coursARisque));
         simulatorContainer.getChildren().clear();
         Label moyenneFinaleLabel = new Label();
-        moyenneFinaleLabel.setStyle("-fx-font-weight: bold;");
+        moyenneFinaleLabel.setStyle("-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #7c4dcc; -fx-padding: 12px 0 0 0;");
+        boolean premiereEvaluation = true;
         for (Evaluation evaluation : evaluationsRestantes) {
+            if (!premiereEvaluation) {
+                Separator separator = new Separator();
+                separator.setMaxWidth(Double.MAX_VALUE);
+                simulatorContainer.getChildren().add(separator);
+            }
             simulatorContainer.getChildren().add(createSimulationCard(evaluation, coursId, moyenneFinaleLabel));
+            premiereEvaluation = false;
         }
         simulatorContainer.getChildren().add(moyenneFinaleLabel);
         actualiserMoyenneFinale(coursId, moyenneFinaleLabel);
-        createProgressChart(coursId, selectedCourse);
     }
 
     static String goalStatusText(Cours cours, boolean coursARisque) {
         String statut = coursARisque ? "Pas en voie d'atteindre l'objectif" : "En voie d'atteindre l'objectif";
         String objectif = new DecimalFormat("0.##", DecimalFormatSymbols.getInstance(Locale.FRENCH))
                 .format(cours.getNoteEsperee());
-        return statut + " · objectif : " + objectif + " %";
+        return statut + objectif + " %";
     }
 
     private VBox createSimulationCard(Evaluation evaluation, String coursId, Label moyenneFinaleLabel) {
         VBox card = new VBox(10);
         card.getStyleClass().add("simulation-card");
         Label assignmentLabel = new Label("Évaluation : " + evaluation.getNom());
+        assignmentLabel.setWrapText(true);
+        assignmentLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #7c4dcc;");
         Slider gradeSlider = new Slider(0, 100, 75);
         gradeSlider.setShowTickLabels(true);
         gradeSlider.setShowTickMarks(true);
@@ -151,30 +161,6 @@ public class StatisticsController {
         return card;
     }
 
-    private void createProgressChart(String coursId, String selectedCourse) {
-        NumberAxis xAxis = new NumberAxis();
-        xAxis.setLabel("Points enregistrés");
-        NumberAxis yAxis = new NumberAxis(0, 100, 20);
-        yAxis.setLabel("Note (%)");
-        LineChart<Number, Number> chart = new LineChart<>(xAxis, yAxis);
-        chart.setTitle("Progression - " + selectedCourse);
-        chart.setAnimated(false);
-        XYChart.Series<Number, Number> studentGrades = new XYChart.Series<>();
-        studentGrades.setName("Ma moyenne");
-        XYChart.Series<Number, Number> groupAverage = new XYChart.Series<>();
-        groupAverage.setName("Moyenne de classe");
-        List<Statistiques.PointCourbe> points = statistiques.courbeAvancement(coursId);
-        int index = 1;
-        for (Statistiques.PointCourbe point : points) {
-            studentGrades.getData().add(new XYChart.Data<>(index, point.toi()));
-            if (point.moyenneClasse() != null) {
-                groupAverage.getData().add(new XYChart.Data<>(index, point.moyenneClasse()));
-            }
-            index++;
-        }
-        chart.getData().addAll(studentGrades, groupAverage);
-        chartContainer.getChildren().setAll(chart);
-    }
 
     private void actualiserMoyenneFinale(String coursId, Label moyenneFinaleLabel) {
         double moyenneSimulee = statistiques.simuler(coursId, hypotheses);

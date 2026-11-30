@@ -40,24 +40,6 @@ public class Statistiques {
         return List.copyOf(cours);
     }
 
-    public void setDateFinSession(LocalDate dateFinSession){
-        this.dateFinSession = Objects.requireNonNull(dateFinSession, "La date de fin de session ne peut pas être nulle.");
-    }
-
-    public void setObjectif(String coursId, double objectif){
-        getCours(coursId);
-        validerNote(objectif);
-        objectifs.put(coursId, objectif);
-    }
-
-    public boolean objectifDefini(String coursId) {
-        return objectifDe(getCours(coursId)) >= 0;
-    }
-
-    public double objectif(String coursId) {
-        return objectifDe(getCours(coursId));
-    }
-
 
     public double moyenneCours(String coursId){
             Cours cours = getCours(coursId);
@@ -82,31 +64,25 @@ public class Statistiques {
             return sommePonderee / poidsNotes;
     }
 
-    public double moyenneTotale() {
-        if (cours.isEmpty()) {
-            return 0;
-        }
-        return cours.stream().mapToDouble(c -> moyenneCours(c.getId())).average().orElse(0);
-    }
 
     public long evaluationRestante(){
-        return cours.stream().flatMap(c -> evaluationsUniques(c).stream()).filter(e -> !e.estTerminee()).count();
+        return cours.stream().mapToLong(c -> evaluationsUniques(c).stream()
+                .filter(e -> !evaluationEstTerminee(c, e)).count()).sum();
     }
 
     public List<Cours> coursARisque() {
         return cours.stream().filter(c -> noteNecessaire(c.getId()).isEmpty()).toList();
     }
 
-    public long joursRestants() {
-        return Math.max(0, ChronoUnit.DAYS.between(LocalDate.now(), dateFinSession));
-    }
 
     public List<Evaluation> evaluationsRestantes(String coursId) {
-        return evaluationsUniques(getCours(coursId)).stream().filter(e -> !e.estTerminee()).toList();
+        Cours cours = getCours(coursId);
+        return evaluationsUniques(cours).stream().filter(e -> !evaluationEstTerminee(cours, e)).toList();
     }
 
     public long evaluationsTerminees(String coursId) {
-        return evaluationsUniques(getCours(coursId)).stream().filter(Evaluation::estTerminee).count();
+        Cours cours = getCours(coursId);
+        return evaluationsUniques(cours).stream().filter(e -> evaluationEstTerminee(cours, e)).count();
     }
 
     public double simuler(String coursId, Map<String, Double> hypotheses) {
@@ -147,18 +123,7 @@ public class Statistiques {
         return OptionalDouble.of(Math.max(0, requis));
     }
 
-    public void enregistrerPoint(String coursId, Double moyenneClasse) {
-        Cours cours = getCours(coursId);
-        if (moyenneClasse != null) {
-            validerNote(moyenneClasse);
-        }
-        historique.computeIfAbsent(coursId, k -> new ArrayList<>()).add(new PointCourbe(LocalDate.now(), cours.getNoteActuelle(), moyenneClasse));
-    }
 
-    public List<PointCourbe> courbeAvancement(String coursId) {
-        getCours(coursId);
-        return List.copyOf(historique.getOrDefault(coursId, List.of()));
-    }
 
     private Cours getCours(String id) {
         return cours.stream().filter(c -> c.getId().equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("Cours introuvable: " + id));
@@ -174,7 +139,8 @@ public class Statistiques {
     }
 
     private double poidsAcquis(Cours cours) {
-        return evaluationsUniques(cours).stream().filter(Evaluation::estTerminee).mapToDouble(Evaluation::getPonderation).sum();
+        return evaluationsUniques(cours).stream().filter(e -> evaluationEstTerminee(cours, e))
+                .mapToDouble(Evaluation::getPonderation).sum();
     }
 
 
@@ -195,6 +161,10 @@ public class Statistiques {
             }
         }
         return new ArrayList<>(uniques.values());
+    }
+
+    private boolean evaluationEstTerminee(Cours cours, Evaluation evaluation) {
+        return evaluation.estTerminee() || notePubliee(cours, evaluation.getId()) != null;
     }
 
     private Double notePubliee(Cours cours, String evaluationId) {
