@@ -51,6 +51,24 @@ class StatistiquesTest {
     }
 
     @Test
+    void publishedEvaluationResultsAreCountedAsCompleted() {
+        ResultatsCours.Element results = new ResultatsCours.Element(
+                "user-1", 1, 1, new ResultatsCours.ValeurNote(20), new ResultatsCours.ValeurNote(40),
+                List.of(new ResultatsCours.ResultatEvaluation("eval-1", new ResultatsCours.ValeurNote(20),
+                        true, false, new ResultatsCours.ValeurNote(80), new ResultatsCours.ValeurNote(80),
+                        new ResultatsCours.ValeurNote(40), false)));
+        Cours cours = new Cours("course-1", "Algorithmes", 50, 0);
+        cours.ajouterRemise(new Evaluation("eval-1", "Quiz", LocalDateTime.now(), 40));
+        cours.ajouterRemise(new Evaluation("eval-2", "Examen", LocalDateTime.now(), 60));
+        Statistiques statistiques = new Statistiques(List.of(cours), LocalDate.now(), Map.of("course-1", results));
+
+        assertEquals(1, statistiques.evaluationsTerminees("course-1"));
+        assertEquals(1, statistiques.evaluationRestante());
+        assertEquals(1, statistiques.evaluationsRestantes("course-1").size());
+        assertEquals("eval-2", statistiques.evaluationsRestantes("course-1").get(0).getId());
+    }
+
+    @Test
     void simulationUsesAdjustedGradeFromCourseResults() {
         ResultatsCours.Element results = new ResultatsCours.Element(
                 "user-1", 1, 1, new ResultatsCours.ValeurNote(32), new ResultatsCours.ValeurNote(40),
